@@ -1,0 +1,146 @@
+---
+const { title, intro, groups, byYear = true } = Astro.props;
+---
+
+{title && (
+  <div class="listing-head">
+    <h1>{title}</h1>
+    <p class="prose">{intro}</p>
+  </div>
+)}
+<div class="listing">
+  {byYear && (
+    <ul class="listing-years">
+      {groups.map(({ year }) => (
+        <li>
+          <a href={`#year_${year}`}>{year}</a>
+        </li>
+      ))}
+    </ul>
+  )}
+  <div class:list={["listing-body", { "with-sidebar": byYear }]}>
+    {groups.map(({ year, entries }) => (
+      <>
+        {byYear && <h2 id={`year_${year}`}>{year}</h2>}
+        <ul class="listing-entries">
+          {entries.map(
+            ({ href, title, date, datetime, label, description }) => (
+              <li>
+                <div>
+                  <a href={href}>{title}</a>
+                  <time datetime={datetime}>
+                    {label ? `${label} ${date}` : date}
+                  </time>
+                </div>
+                <p>{description}</p>
+              </li>
+            )
+          )}
+        </ul>
+      </>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  .listing-head {
+    margin: 0 0 3rem;
+    padding: 0 1rem;
+  }
+  .listing-head h1 {
+    margin: 2rem 0;
+    color: var(--strong);
+    font-family: var(--serif);
+    font-size: 6rem;
+    font-weight: 400;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    text-align: center;
+  }
+  .listing-head p {
+    max-width: 625px;
+    margin: 0 auto;
+    font-style: italic;
+    text-align: center;
+  }
+  .listing {
+    display: flex;
+    max-width: 625px;
+    margin: 2rem auto 0;
+    padding: 0 1rem;
+  }
+  .listing-years {
+    display: none;
+    position: sticky;
+    top: 1.25rem;
+    align-self: flex-start;
+    margin: 0.25rem 0;
+    padding: 0 1.5rem 0 0;
+    color: var(--strong);
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    letter-spacing: -0.05em;
+    line-height: 1.5;
+    list-style: none;
+    text-align: right;
+  }
+  .listing-years li {
+    padding-bottom: 0.25rem;
+  }
+  .listing-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .listing-body h2 {
+    margin: 0;
+    color: var(--strong);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.05em;
+  }
+  .listing-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .listing-entries li {
+    margin: 0.375rem 0 2.25rem;
+    font-size: 1rem;
+  }
+  .listing-entries li > div {
+    margin-bottom: 0.5rem;
+  }
+  .listing-entries a {
+    color: var(--strong);
+    font-weight: 600;
+  }
+  .listing-entries a:hover {
+    color: var(--nav-hover);
+  }
+  .listing-entries time {
+    margin-left: 0.125rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-style: italic;
+  }
+  .listing-entries p {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    line-height: 1.75rem;
+  }
+  @media (min-width: 768px) {
+    .listing-head {
+      margin-bottom: 6rem;
+    }
+    .listing-years {
+      display: block;
+    }
+    .listing {
+      margin-top: 4rem;
+    }
+    .listing-body.with-sidebar {
+      padding-left: 1.5rem;
+      border-left: 1px solid var(--border);
+    }
+  }
+</style>

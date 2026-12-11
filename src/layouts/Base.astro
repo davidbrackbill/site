@@ -1,0 +1,190 @@
+---
+const { title, description = "" } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <a class="nav-item" href="/">
+          davidbrackbill.com
+        </a>
+      </div>
+      <nav>
+        <a class="nav-item" href="/blog">
+          Blog
+        </a>
+        <a class="nav-item" href="/projects">
+          Projects
+        </a>
+        <a class="nav-item" href="/vimmer">
+          Vimmer
+        </a>
+      </nav>
+      <div class="brand github">
+        <a
+          class="nav-item"
+          href="https://github.com/davidbrackbill"
+          aria-label="GitHub"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+        </a>
+      </div>
+    </header>
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --sans:
+      ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+      "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --body: #374151;
+    --strong: #3b1d17;
+    --muted: #6b7280;
+    --faint: #94a3b8;
+    --nav: #000;
+    --nav-hover: #64748b;
+    --border: #e5e7eb;
+    --pill-bg: #f8fafc;
+    --pill-bg-hover: #f1f5f9;
+    --pill-text: #64748b;
+    --pill-border: #cbd5e1;
+    --code-bg: #1f2937;
+    --code-text: #e5e7eb;
+    --quote: #1e293b;
+    --page: linear-gradient(to bottom right, #f6f5e9, #faf8fa);
+    --page-fallback: #f6f5e9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --body: #d1d5db;
+      --strong: #fff;
+      --muted: #9ca3af;
+      --faint: #64748b;
+      --nav: #e2e8f0;
+      --nav-hover: #94a3b8;
+      --border: #334155;
+      --pill-bg: #1e293b;
+      --pill-bg-hover: #334155;
+      --pill-text: #94a3b8;
+      --pill-border: #475569;
+      --code-bg: rgb(0 0 0 / 0.5);
+      --code-text: #d1d5db;
+      --quote: #cbd5e1;
+      --page: linear-gradient(to bottom right, #1e293b, #020617);
+      --page-fallback: #1e293b;
+    }
+  }
+  html {
+    color-scheme: light dark;
+    line-height: 1.5;
+  }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background: var(--page) no-repeat var(--page-fallback);
+    color: var(--body);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body::after {
+    content: "";
+    display: block;
+    height: 5rem;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--nav-hover);
+  }
+  header {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 0;
+    font-family: var(--sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .brand,
+  nav {
+    display: flex;
+    justify-content: center;
+    padding: 0.25rem 0;
+  }
+  nav {
+    gap: 0.5rem;
+    padding: 0.25rem 1rem;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+  .nav-item {
+    display: block;
+    color: var(--nav);
+  }
+  .nav-item:hover {
+    color: var(--nav-hover);
+  }
+  .brand .nav-item {
+    font-weight: 800;
+    letter-spacing: -0.05em;
+  }
+  @media (min-width: 768px) {
+    header {
+      flex-direction: row;
+      padding: 1.5rem 0;
+    }
+    .brand {
+      width: 9rem;
+      padding: 0.25rem 1rem 0.25rem 1.5rem;
+      box-sizing: content-box;
+    }
+    .brand:last-child {
+      padding: 0.25rem 1.5rem 0.25rem 1rem;
+    }
+    nav {
+      flex: 1;
+      gap: 1rem;
+      letter-spacing: 0.05em;
+    }
+  }
+  .prose {
+    color: var(--body);
+    font-size: 1.125rem;
+    line-height: 1.7777778;
+  }
+  .prose :where(a):not(.pill) {
+    color: var(--strong);
+    font-family: var(--sans);
+    font-weight: 500;
+  }
+  .prose :where(a):not(.pill):hover {
+    color: var(--nav-hover);
+  }
+  .prose > :first-child {
+    margin-top: 0;
+  }
+  .prose > :last-child {
+    margin-bottom: 0;
+  }
+</style>

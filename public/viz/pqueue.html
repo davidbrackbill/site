@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="only light" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Priority queue (binary min-heap)</title>
+    <style>
+      :root {
+        color-scheme: only light;
+      }
+      body {
+        background: #fff;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #222;
+      }
+      .controls {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        align-items: end;
+      }
+      .control {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .key {
+        color: #999;
+        font-size: 12px;
+      }
+      button,
+      input {
+        font: inherit;
+        padding: 0.25rem 0.6rem;
+      }
+      #math {
+        min-height: 3em;
+        margin: 0.75rem 0;
+        font:
+          14px/1.5 ui-monospace,
+          monospace;
+      }
+      .now {
+        min-height: 1.5em;
+        margin: 0.75rem 0 0.25rem;
+        font-weight: 700;
+      }
+      #log {
+        max-height: 10rem;
+        overflow-y: auto;
+        margin: 0 0 0.75rem;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      #log li {
+        display: flex;
+        gap: 0.4em;
+        counter-increment: step;
+      }
+      #log li::before {
+        content: counter(step) ".";
+      }
+      #play {
+        margin-left: 0.4rem;
+        color: #1f6fb5;
+        cursor: pointer;
+        animation: pulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes pulse {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0.3;
+        }
+      }
+      .stage {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+      }
+      svg {
+        flex: 1;
+        min-width: 0;
+        height: auto;
+        display: block;
+      }
+      #positions {
+        border-collapse: collapse;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+      }
+      #positions caption {
+        font:
+          600 13px system-ui,
+          sans-serif;
+        color: #666;
+        text-align: left;
+        padding-bottom: 0.25rem;
+        white-space: nowrap;
+      }
+      #positions th,
+      #positions td {
+        padding: 0.1rem 0.5rem;
+        border-bottom: 1px solid #eee;
+        text-align: right;
+      }
+      #positions th {
+        font-weight: 600;
+        color: #666;
+      }
+      #positions tr.parent td,
+      #positions tr.swap td {
+        background: #d6ecff;
+      }
+      #positions tr.child td {
+        background: #d8f3dc;
+      }
+      #positions tr.out td {
+        background: #ffd9d6;
+      }
+      .item {
+        cursor: pointer;
+      }
+      .hint {
+        padding: 0.25rem 0;
+      }
+      .edge {
+        stroke: #bbb;
+        stroke-width: 2;
+        transition: opacity 300ms;
+      }
+      .item {
+        transition:
+          transform 600ms ease,
+          opacity 300ms;
+      }
+      .item circle,
+      .item rect {
+        fill: #fff;
+        stroke: #444;
+        stroke-width: 2;
+        transition:
+          fill 200ms,
+          stroke 200ms;
+      }
+      .item text {
+        text-anchor: middle;
+        dominant-baseline: central;
+        font-size: 15px;
+      }
+      .item.parent circle,
+      .item.parent rect {
+        fill: #d6ecff;
+        stroke: #1f6fb5;
+      }
+      .item.child circle,
+      .item.child rect {
+        fill: #d8f3dc;
+        stroke: #2d8a4e;
+      }
+      #math .parent {
+        color: #1f6fb5;
+        font-weight: 700;
+      }
+      #math .child {
+        color: #2d8a4e;
+        font-weight: 700;
+      }
+      .item.swap circle,
+      .item.swap rect {
+        fill: #d6ecff;
+        stroke: #1f6fb5;
+      }
+      .item.out circle,
+      .item.out rect {
+        fill: #ffd9d6;
+        stroke: #b5321f;
+      }
+      .label {
+        font-size: 13px;
+        font-weight: 600;
+        fill: #666;
+      }
+      .index {
+        font-size: 11px;
+        fill: #999;
+        text-anchor: middle;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Priority queue as a binary min-heap</h1>
+    <div class="controls">
+      <span class="control"
+        ><span class="key">(space)</span
+        ><button id="random">Insert random</button></span
+      >
+      <span class="control"
+        ><span class="key">(delete)</span
+        ><button id="extract">Extract min</button></span
+      >
+      <span class="control"
+        ><span class="key">(click)</span
+        ><span class="hint">Delete any node</span></span
+      >
+    </div>
+    <p class="now">
+      <span id="status">Insert a few values to build the heap.</span
+      ><span id="play" hidden title="Space or Enter for the next step">▶</span>
+    </p>
+    <ol id="log"></ol>
+    <div class="stage">
+      <svg id="stage" viewBox="0 0 640 400">
+        <text class="label" x="0" y="330">Heap (array view)</text>
+        <defs>
+          <marker
+            id="arrowhead"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto"
+          >
+            <path d="M0 0 L10 5 L0 10 z" fill="#2d8a4e" />
+          </marker>
+        </defs>
+        <g id="edges"></g>
+        <line
+          id="arrow"
+          stroke="#2d8a4e"
+          stroke-width="2"
+          marker-end="url(#arrowhead)"
+          visibility="hidden"
+        />
+        <g id="slots"></g>
+        <g id="tree"></g>
+        <g id="array"></g>
+      </svg>
+      <table id="positions" hidden>
+        <caption>
+          Position map
+        </caption>
+        <thead>
+          <tr>
+            <th>value</th>
+            <th>index</th>
+          </tr>
+        </thead>
+        <tbody id="position-rows"></tbody>
+      </table>
+    </div>
+    <p id="math"></p>
+    <script>
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const CAPACITY = 15;
+      const WIDTH = 640;
+      const ARRAY_Y = 360;
+      const CELL = WIDTH / CAPACITY;
+
+      const heap = [];
+      let nextId = 0;
+      let busy = false;
+
+      const $ = (id) => document.getElementById(id);
+      const svgEl = (tag, attrs = {}) => {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        return el;
+      };
+
+      const depthOf = (i) => Math.floor(Math.log2(i + 1));
+      const treePos = (i) => {
+        const d = depthOf(i);
+        const slot = i - (2 ** d - 1);
+        return { x: ((slot + 0.5) * WIDTH) / 2 ** d, y: 36 + d * 72 };
+      };
+      const arrayPos = (i) => ({ x: i * CELL + CELL / 2, y: ARRAY_Y });
+      const parentOf = (i) => Math.floor((i - 1) / 2);
+
+      const edgeEls = [];
+      for (let i = 1; i < CAPACITY; i++) {
+        const a = treePos(parentOf(i)),
+          b = treePos(i);
+        const line = svgEl("line", {
+          class: "edge",
+          x1: a.x,
+          y1: a.y,
+          x2: b.x,
+          y2: b.y,
+          opacity: 0,
+        });
+        $("edges").append(line);
+        edgeEls[i] = line;
+      }
+      for (let i = 0; i < CAPACITY; i++) {
+        const p = arrayPos(i);
+        const label = svgEl("text", { class: "index", x: p.x, y: p.y + 30 });
+        label.textContent = i;
+        $("slots").append(label);
+      }
+
+      function makeItem(value) {
+        const id = nextId++;
+        const treeG = svgEl("g", { class: "item" });
+        treeG.append(svgEl("circle", { r: 20 }));
+        const treeText = svgEl("text");
+        treeText.textContent = value;
+        treeG.append(treeText);
+
+        const arrG = svgEl("g", { class: "item" });
+        arrG.append(
+          svgEl("rect", {
+            x: -CELL / 2 + 2,
+            y: -16,
+            width: CELL - 4,
+            height: 32,
+            rx: 4,
+          })
+        );
+        const arrText = svgEl("text");
+        arrText.textContent = value;
+        arrG.append(arrText);
+
+        const row = document.createElement("tr");
+        row.innerHTML = `<td>${value}</td><td></td>`;
+        $("position-rows").append(row);
+
+        const item = { id, value, treeG, arrG, row };
+        treeG.onclick = arrG.onclick = () => {
+          if (!busy && heap.includes(item))
+            run(`Delete ${value}`, () => deleteAt(item), true);
+        };
+        return item;
+      }
+
+      function place(item, i, { instant = false } = {}) {
+        for (const [g, pos] of [
+          [item.treeG, treePos(i)],
+          [item.arrG, arrayPos(i)],
+        ]) {
+          if (instant) g.style.transition = "none";
+          g.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+          if (instant) {
+            g.getBoundingClientRect();
+            g.style.transition = "";
+          }
+        }
+      }
+
+      function layout() {
+        heap.forEach((item, i) => {
+          place(item, i);
+          item.row.lastChild.textContent = i;
+        });
+        edgeEls.forEach(
+          (line, i) =>
+            line && line.setAttribute("opacity", i < heap.length ? 1 : 0)
+        );
+      }
+
+      const P = (text) => `<span class="parent">${text}</span>`;
+      const C = (text) => `<span class="child">${text}</span>`;
+
+      function showSwapArrow(child, parent) {
+        const from = treePos(child),
+          to = treePos(parent);
+        const len = Math.hypot(to.x - from.x, to.y - from.y);
+        const ux = (to.x - from.x) / len,
+          uy = (to.y - from.y) / len;
+        const arrow = $("arrow");
+        arrow.setAttribute("x1", from.x + ux * 24);
+        arrow.setAttribute("y1", from.y + uy * 24);
+        arrow.setAttribute("x2", to.x - ux * 24);
+        arrow.setAttribute("y2", to.y - uy * 24);
+        arrow.setAttribute("visibility", "visible");
+      }
+
+      function markPair(parent, child) {
+        mark("parent", parent);
+        for (const g of [heap[child].treeG, heap[child].arrG, heap[child].row])
+          g.classList.add("child");
+      }
+
+      function mark(cls, ...indices) {
+        $("arrow").setAttribute("visibility", "hidden");
+        for (const item of heap)
+          for (const g of [item.treeG, item.arrG, item.row])
+            g.classList.remove("parent", "child", "swap", "out");
+        for (const i of indices)
+          for (const g of [heap[i].treeG, heap[i].arrG, heap[i].row])
+            g.classList.add(cls);
+      }
+
+      const status = (msg, math = "") => {
+        $("math").innerHTML = math;
+        const step = document.createElement("li");
+        step.textContent = msg;
+        $("log").append(step);
+        $("log").scrollTop = $("log").scrollHeight;
+      };
+      let nextStep = null;
+      const pause = () =>
+        new Promise((resolve) => {
+          nextStep = resolve;
+          $("play").hidden = false;
+        });
+      const advance = () => {
+        const resolve = nextStep;
+        nextStep = null;
+        $("play").hidden = true;
+        resolve();
+      };
+      $("play").addEventListener("click", () => {
+        if (nextStep) advance();
+      });
+      document.addEventListener("keydown", (e) => {
+        const isAdvance = e.key === " " || e.key === "Enter";
+        const isDelete = e.key === "Delete" || e.key === "Backspace";
+        if (!isAdvance && !isDelete) return;
+        e.preventDefault();
+        if (nextStep) {
+          if (isAdvance) advance();
+        } else {
+          const button = $(isAdvance ? "random" : "extract");
+          if (!button.disabled) button.click();
+        }
+      });
+
+      async function swap(i, j, isLastStep = false) {
+        mark("swap", i, j);
+        [heap[i], heap[j]] = [heap[j], heap[i]];
+        layout();
+        if (!isLastStep) await pause();
+      }
+
+      async function siftUp(i) {
+        while (i > 0) {
+          const p = parentOf(i);
+          markPair(p, i);
+          if (heap[p].value <= heap[i].value) {
+            status(
+              `${heap[i].value} is larger than its parent ${heap[p].value}, so it stays.`,
+              `parent = ⌊(${C(i)} − 1) / 2⌋ = ${P(p)}<br>heap[${C(i)}] ≥ heap[${P(p)}] → stop`
+            );
+            return;
+          }
+          showSwapArrow(i, p);
+          status(
+            `${heap[i].value} is smaller than its parent ${heap[p].value}, so they swap.`,
+            `parent = ⌊(${C(i)} − 1) / 2⌋ = ${P(p)}<br>heap[${C(i)}] < heap[${P(p)}] → swap`
+          );
+          await pause();
+          await swap(i, p, p === 0);
+          i = p;
+        }
+      }
+
+      async function siftDown(i) {
+        while (true) {
+          const l = 2 * i + 1,
+            r = l + 1;
+          if (l >= heap.length) return;
+          const c = r < heap.length && heap[r].value < heap[l].value ? r : l;
+          const kids =
+            r < heap.length
+              ? `children = 2·${P(i)} + 1 = ${l}, 2·${P(i)} + 2 = ${r};  smaller of heap[${l}], heap[${r}] is ${C(c)}<br>`
+              : `child = 2·${P(i)} + 1 = ${C(l)} (2·${P(i)} + 2 = ${r} ≥ size ${heap.length})<br>`;
+          markPair(i, c);
+          if (heap[i].value <= heap[c].value) {
+            status(
+              `${heap[i].value} is not larger than its smaller child ${heap[c].value}, so it stays.`,
+              kids + `heap[${C(c)}] ≥ heap[${P(i)}] → stop`
+            );
+            return;
+          }
+          showSwapArrow(c, i);
+          status(
+            `${heap[i].value} is larger than its smaller child ${heap[c].value}, so they swap.`,
+            kids + `heap[${C(c)}] < heap[${P(i)}] → swap`
+          );
+          await pause();
+          await swap(i, c, 2 * c + 1 >= heap.length);
+          i = c;
+        }
+      }
+
+      async function insert(value) {
+        const item = makeItem(value);
+        heap.push(item);
+        const i0 = heap.length - 1;
+        place(item, i0, { instant: true });
+        item.treeG.style.opacity = item.arrG.style.opacity = 0;
+        $("tree").append(item.treeG);
+        $("array").append(item.arrG);
+        requestAnimationFrame(
+          () => (item.treeG.style.opacity = item.arrG.style.opacity = 1)
+        );
+        layout();
+        status(`Add ${value} at the end.`, `i = size − 1 = ${i0}`);
+        if (i0 > 0) await pause();
+        await siftUp(i0);
+        mark("none");
+      }
+
+      async function removeAt(i) {
+        const removed = heap[i];
+        const last = heap.length - 1;
+        if (i < last) {
+          status(
+            `Move the last value, ${heap[last].value}, to ${i === 0 ? "the top" : "its slot"}.`,
+            `swap heap[${i}] ↔ heap[${last}], then remove index ${last}`
+          );
+          await swap(i, last);
+        }
+        heap.pop();
+        removed.treeG.style.opacity = removed.arrG.style.opacity = 0;
+        setTimeout(() => {
+          removed.treeG.remove();
+          removed.arrG.remove();
+          removed.row.remove();
+        }, 400);
+        layout();
+        if (i >= heap.length) return;
+
+        if (i > 0) {
+          const p = parentOf(i);
+          if (heap[i].value < heap[p].value) return siftUp(i);
+          markPair(p, i);
+          const parentMath = `parent = ⌊(${C(i)} − 1) / 2⌋ = ${P(p)}<br>heap[${C(i)}] ≥ heap[${P(p)}]`;
+          if (2 * i + 1 >= heap.length) {
+            status(
+              `${heap[i].value} is larger than its parent ${heap[p].value} and has no children, so it stays.`,
+              `${parentMath} → stop`
+            );
+            return;
+          }
+          status(
+            `${heap[i].value} is larger than its parent ${heap[p].value}, so check its children.`,
+            `${parentMath} → sift down`
+          );
+          await pause();
+        }
+        await siftDown(i);
+      }
+
+      async function extractMin() {
+        mark("out", 0);
+        status(
+          `The smallest value, ${heap[0].value}, is at the top.`,
+          `min = heap[0] = ${heap[0].value}`
+        );
+        await pause();
+        await removeAt(0);
+        mark("none");
+      }
+
+      async function deleteAt(item) {
+        const i = heap.indexOf(item);
+        mark("out", i);
+        status(
+          `Look up ${item.value} in the position map: it's at index ${i}.`,
+          `i = position[${item.value}] = ${i}`
+        );
+        await pause();
+        await removeAt(i);
+        mark("none");
+      }
+
+      function updateButtons() {
+        $("random").disabled = busy || heap.length >= CAPACITY;
+        $("extract").disabled = busy || heap.length === 0;
+      }
+
+      async function run(title, op, showPositions = false) {
+        busy = true;
+        $("positions").hidden = !showPositions;
+        $("status").textContent = title;
+        $("log").replaceChildren();
+        updateButtons();
+        await op();
+        busy = false;
+        updateButtons();
+      }
+
+      $("random").onclick = () => {
+        const value = Math.floor(Math.random() * 100);
+        run(`Insert ${value}`, () => insert(value));
+      };
+      $("extract").onclick = () => run("Extract min", extractMin);
+      updateButtons();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "blog",
+  "type": "module",
+  "packageManager": "pnpm@9.0.4",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && sh scripts/vendor-vimmer.sh",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "astro": "^5.17.1"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.1",
+    "prettier-plugin-astro": "^1.1.1"
+  },
+  "optionalDependencies": {
+    "@astrojs/compiler-binding-linux-x64-gnu": "0.5.1"
+  }
+}

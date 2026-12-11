@@ -1,0 +1,11 @@
+- Push to `main` deploys to GitHub Pages (davidbrackbill.com) through `.github/workflows/deploy.yml`.
+- The build needs bun on PATH for the vimmer step.
+- Plain CSS only, no CSS framework. Keep pages small and fast: system fonts, no frameworks, and JavaScript only where it earns its weight. Dark mode follows the OS through `prefers-color-scheme` with no toggle.
+- Pages are inlined static HTML and CSS from Astro `<style>` blocks.
+- CSS that every page needs lives in the `<style is:global>` block in `src/layouts/Base.astro`. CSS that only some pages need lives in a `<style is:global>` block in the layout, component, or page that needs it, so other pages never ship it. Use `is:global` so Astro adds no scoping attributes to the HTML.
+- Lists of posts and projects read frontmatter through content collections in `src/content.config.js`. Never glob-import the markdown modules, since that pulls their layouts' CSS into every page that lists them.
+- Exception: interactive demos in `public/viz/` (served at `/viz/<name>`) are standalone HTML pages with their own inline script, made to be iframed into notes and posts. Keep each one self-contained.
+- Exception: `/vimmer` is the vimmer editor, built from the pinned `VIMMER_REF` in `scripts/vendor-vimmer.sh` into `dist/vimmer.html` and `dist/vimmer-app` after the Astro build. Its JavaScript, fonts and size are its own; keep them out of every other page. Bump the ref to update it.
+- No comments in source code (HTML, CSS, Astro). Make the code self-documenting with names and structure.
+- Run `pnpm format` before committing.
+- There is no browser MCP. The owner drives the browser, so tell them exactly which page to check after a change.

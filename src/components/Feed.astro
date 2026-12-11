@@ -1,0 +1,67 @@
+---
+const { entries, heading, href } = Astro.props;
+---
+
+<section class="feed-section">
+  {heading && (
+    <h2 class="feed-heading">
+      <a href={href}>{heading}</a>
+    </h2>
+  )}
+  <div class="prose feed">
+    {entries.map(({ href, title, date, datetime, label, description }) => (
+      <div>
+        <a class="entry-title" href={href}>
+          {title}
+        </a>
+        {date && (
+          <time datetime={datetime}>{label ? `${label} ${date}` : date}</time>
+        )}
+        <div class="entry-description">{description}</div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style is:global>
+  .feed-section {
+    max-width: 625px;
+    margin: 0 auto;
+    padding: 2rem 1rem 0;
+  }
+  .feed-heading {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    margin: 0 0 1.5rem;
+    color: var(--strong);
+    font-size: 1.5rem;
+    font-weight: 300;
+    line-height: 1.25;
+  }
+  .feed-heading::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--border);
+  }
+  .feed {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+  .prose a.entry-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .feed time {
+    padding-left: 0.25rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-style: italic;
+  }
+  .entry-description {
+    margin: 0.375rem 0 0;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+  }
+</style>

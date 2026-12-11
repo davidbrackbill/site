@@ -1,0 +1,29 @@
+---
+import Base from "./Base.astro";
+import PageTitle from "../components/PageTitle.astro";
+import { projects } from "../projects.js";
+
+const { title, description = "", site, github } = Astro.props.frontmatter;
+const { commit } = projects.find((project) => project.github === github);
+---
+
+<Base title={`${title} | David Brackbill`} description={description}>
+  <PageTitle title={title} />
+  <div class="prose project">
+    <p>{description}</p>
+    <p>
+      <a href={site}>{title}</a> · <a href={github}>GitHub</a> · Last commit{" "}
+      <time datetime={commit.datetime}>{commit.date}</time>
+    </p>
+    <slot />
+  </div>
+</Base>
+
+<style is:global>
+  .project {
+    max-width: 625px;
+    margin: 0 auto;
+    padding: 0 1rem;
+    text-align: center;
+  }
+</style>
