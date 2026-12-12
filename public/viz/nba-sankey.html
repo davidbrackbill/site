@@ -98,7 +98,8 @@
       margin-left: auto;
     }
     #replay,
-    #stop {
+    #stop,
+    #clear {
       font: inherit;
       color: var(--ink);
       background: none;
@@ -127,6 +128,7 @@
       flex: 1;
       min-height: 0;
       width: 100%;
+      user-select: none;
     }
     .flow {
       fill-opacity: 0.55;
@@ -163,7 +165,8 @@
       <div id="tabs"></div>
       <span id="status">Loading…</span><span id="clock"></span
       ><button id="replay" hidden>▶ Replay</button
-      ><button id="stop" hidden>■ Stop</button>
+      ><button id="stop" hidden>■ Stop</button
+      ><button id="clear" hidden>Clear</button>
     </nav>
     <svg
       id="chart"
@@ -283,10 +286,11 @@
       tip.style.top = e.clientY + 12 + "px";
     }
 
-    function tally(rows, upTo) {
+    function tally(rows, upTo, win) {
       const pts = new Map();
       for (const [p, s, a, t = 0] of rows)
-        if (t <= upTo) pts.set(a + "|" + s, (pts.get(a + "|" + s) || 0) + p);
+        if (t <= upTo && (!win || (t >= win.a && t < win.b)))
+          pts.set(a + "|" + s, (pts.get(a + "|" + s) || 0) + p);
       const links = [...pts].map(([id, now]) => {
         const [a, s] = id.split("|");
         return { id, a, s, now };
@@ -326,6 +330,16 @@
       return bins;
     };
     const stack = (m) => [...m.values()].reduce((a, b) => a + b, 0);
+    const mute = (hex, t) =>
+      "#" +
+      [1, 3, 5]
+        .map((i) => {
+          const v = parseInt(hex.slice(i, i + 2), 16);
+          return Math.round(v + (136 - v) * t)
+            .toString(16)
+            .padStart(2, "0");
+        })
+        .join("");
     const metas = new WeakMap();
     function metaFor(rows) {
       if (metas.has(rows)) return metas.get(rows);
@@ -334,14 +348,13 @@
       for (const sd of ["L", "R"])
         order(final.side[sd], sd, rank).forEach((o, i) => (rank[sd][o.n] = i));
       const players = [...new Set(rows.flatMap((r) => [r[1], r[2]]))].sort();
-      const total = final.links.reduce((t, l) => t + l.now, 0),
-        tallest = Math.max(final.side.L.size, final.side.R.size);
       const m = {
         rank,
-        total,
-        tallest,
         color: Object.fromEntries(
-          players.map((p, i) => [p, PAL[i % PAL.length]])
+          players.map((p, i) => [
+            p,
+            mute(PAL[i % PAL.length], Math.min(0.65, (rank.R[p] ?? 99) * 0.09)),
+          ])
         ),
         scorers: Object.keys(rank.R).sort((a, b) => rank.R[a] - rank.R[b]),
         maxBin: Math.max(1, ...[...binsOf(rows, Infinity).values()].map(stack)),
@@ -350,12 +363,15 @@
       return m;
     }
 
-    function geometry(rows, upTo, H) {
+    function geometry(rows, upTo, H, win) {
       const m = metaFor(rows),
-        t = tally(rows, upTo),
+        t = tally(rows, upTo, win),
         cols = {},
         nodes = [],
-        k = (H - padT - bot - gap * (m.tallest - 1)) / m.total;
+        whole = tally(rows, Infinity, win);
+      const total = whole.links.reduce((s, l) => s + l.now, 0) || 1,
+        tallest = Math.max(whole.side.L.size, whole.side.R.size, 1),
+        k = (H - padT - bot - gap * (tallest - 1)) / total;
       for (const sd of ["L", "R"]) {
         let y = padT;
         cols[sd] = order(t.side[sd], sd, m.rank).filter((o) => o.now > 0);
@@ -508,6 +524,7 @@
             rows,
             w,
             upTo: t.upTo,
+            win: t.win,
             top: BAND + 10,
             maxBin,
           });
@@ -516,7 +533,7 @@
       return !moving;
     }
 
-    function histogram(root, { name, rows, w, upTo, top, maxBin }) {
+    function histogram(root, { name, rows, w, upTo, win, top, maxBin }) {
       const E = (tag, a, txt) => el(tag, a, root, txt),
         m = metaFor(rows);
       const x0 = lx,
@@ -554,6 +571,8 @@
             width: bw - 2,
             height: pts * unit,
             fill: m.color[player],
+            "fill-opacity":
+              win && (b * BIN < win.a || b * BIN >= win.b) ? 0.2 : 1,
           });
           r.addEventListener("mousemove", (e) =>
             show(
@@ -657,7 +676,65 @@
       clock = null,
       timer = null,
       gameEnd = 0;
-    let frame = 0;
+    let frame = 0,
+      win = null,
+      drag = null,
+      lastPanels = [];
+    const clearBtn = document.getElementById("clear");
+    const nbins = () => Math.ceil(gameEnd / BIN);
+    const binOf = (pn, x) =>
+      Math.max(
+        0,
+        Math.min(
+          nbins() - 1,
+          Math.floor(((x - pn.px - lx) / (pn.w - 2 * lx)) * nbins())
+        )
+      );
+    function svgPoint(e) {
+      const r = svg.getBoundingClientRect(),
+        vb = svg.getAttribute("viewBox").split(" ").map(Number),
+        scale = Math.min(r.width / vb[2], r.height / vb[3]);
+      return {
+        x: (e.clientX - r.left - (r.width - vb[2] * scale) / 2) / scale,
+        y: (e.clientY - r.top) / scale,
+      };
+    }
+    function setWindow(a, b) {
+      const lo = Math.min(a, b),
+        hi = Math.max(a, b);
+      win = { a: lo * BIN, b: (hi + 1) * BIN };
+      clearBtn.hidden = false;
+      clearBtn.textContent = `Clear ${win.a / 60}–${win.b / 60} min`;
+      redraw();
+    }
+    function clearWindow() {
+      win = null;
+      clearBtn.hidden = true;
+      redraw();
+    }
+    svg.addEventListener("mousedown", (e) => {
+      if (!gameEnd) return;
+      const p = svgPoint(e),
+        top = BAND + 10;
+      if (p.y < top || p.y > top + histH) return;
+      const pn = lastPanels.find(
+        (q) => p.x >= q.px + lx && p.x <= q.px + q.w - lx
+      );
+      if (!pn) return;
+      e.preventDefault();
+      drag = { pn, anchor: binOf(pn, p.x) };
+      setWindow(drag.anchor, drag.anchor);
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (drag) setWindow(drag.anchor, binOf(drag.pn, svgPoint(e).x));
+    });
+    window.addEventListener("mouseup", () => {
+      drag = null;
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && win) clearWindow();
+    });
+    clearBtn.onclick = clearWindow;
     function redraw() {
       cancelAnimationFrame(frame);
       const upTo = clock ?? Infinity,
@@ -669,13 +746,15 @@
       );
       const target = {
         upTo,
+        win,
         panels: current.map((p, i) => ({
           ...p,
           w,
           px: i * (w + COLGAP),
-          g: geometry(p.rows, upTo, BAND),
+          g: geometry(p.rows, upTo, BAND, win),
         })),
       };
+      lastPanels = target.panels;
       if (clock === null) return paint(target, 1);
       const step = () => {
         if (!paint(target, 0.2)) frame = requestAnimationFrame(step);
@@ -722,6 +801,8 @@
       resetReplay();
       gameEnd = end;
       replayBtn.hidden = !end;
+      win = null;
+      clearBtn.hidden = true;
       tabs.replaceChildren();
       const panels = Object.entries(teams).map(([name, rows]) => ({
         name,
