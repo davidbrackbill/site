@@ -1,8 +1,20 @@
 ---
 import Base from "../layouts/Base.astro";
 import Feed from "../components/Feed.astro";
-import { posts } from "../posts.js";
 import { projectEntries } from "../projects.js";
+
+const snips = [
+  {
+    title: "Priority queue",
+    href: "/viz/pqueue.html",
+    description: "Binary min-heap, visualized.",
+  },
+  {
+    title: "NBA assist flows",
+    href: "/viz/nba-sankey.html",
+    description: "Assist flows between players as a Sankey diagram.",
+  },
+];
 ---
 
 <Base
@@ -13,7 +25,7 @@ import { projectEntries } from "../projects.js";
     I'm about simple software for complex problems, currently agent-proofing
     LaunchDarkly.
   </p>
-  <Feed heading="Blog" href="/blog" entries={posts} />
+  <Feed heading="Snips" entries={snips} />
   <Feed heading="Projects" href="/projects" entries={projectEntries} />
 </Base>
 
