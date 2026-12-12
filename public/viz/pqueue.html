@@ -2,22 +2,50 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="color-scheme" content="only light" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Priority queue (binary min-heap)</title>
     <style>
       :root {
-        color-scheme: only light;
+        --bg: #fff;
+        --ink: #222;
+        --muted: #666;
+        --faint: #999;
+        --rule: #eee;
+        --edge: #bbb;
+        --node-stroke: #444;
+        --parent: #1f6fb5;
+        --parent-fill: #d6ecff;
+        --child: #2d8a4e;
+        --child-fill: #d8f3dc;
+        --out: #b5321f;
+        --out-fill: #ffd9d6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0b0b;
+          --ink: #efefef;
+          --muted: #9c9c9c;
+          --faint: #6b6b6b;
+          --rule: #333;
+          --edge: #555;
+          --node-stroke: #9c9c9c;
+          --parent: #6cb4f0;
+          --parent-fill: #14314a;
+          --child: #6fcf8f;
+          --child-fill: #173d26;
+          --out: #f08a78;
+          --out-fill: #4a1d17;
+        }
       }
       body {
-        background: #fff;
+        background: var(--bg);
         font:
           15px/1.5 system-ui,
           sans-serif;
         max-width: 720px;
         margin: 2rem auto;
         padding: 0 1rem;
-        color: #222;
+        color: var(--ink);
       }
       .controls {
         display: flex;
@@ -31,7 +59,7 @@
         align-items: center;
       }
       .key {
-        color: #999;
+        color: var(--faint);
         font-size: 12px;
       }
       button,
@@ -69,7 +97,7 @@
       }
       #play {
         margin-left: 0.4rem;
-        color: #1f6fb5;
+        color: var(--parent);
         cursor: pointer;
         animation: pulse 1s ease-in-out infinite alternate;
       }
@@ -102,7 +130,7 @@
         font:
           600 13px system-ui,
           sans-serif;
-        color: #666;
+        color: var(--muted);
         text-align: left;
         padding-bottom: 0.25rem;
         white-space: nowrap;
@@ -110,22 +138,22 @@
       #positions th,
       #positions td {
         padding: 0.1rem 0.5rem;
-        border-bottom: 1px solid #eee;
+        border-bottom: 1px solid var(--rule);
         text-align: right;
       }
       #positions th {
         font-weight: 600;
-        color: #666;
+        color: var(--muted);
       }
       #positions tr.parent td,
       #positions tr.swap td {
-        background: #d6ecff;
+        background: var(--parent-fill);
       }
       #positions tr.child td {
-        background: #d8f3dc;
+        background: var(--child-fill);
       }
       #positions tr.out td {
-        background: #ffd9d6;
+        background: var(--out-fill);
       }
       .item {
         cursor: pointer;
@@ -133,8 +161,15 @@
       .hint {
         padding: 0.25rem 0;
       }
+      .arrow {
+        stroke: var(--child);
+        stroke-width: 2;
+      }
+      .arrowhead {
+        fill: var(--child);
+      }
       .edge {
-        stroke: #bbb;
+        stroke: var(--edge);
         stroke-width: 2;
         transition: opacity 300ms;
       }
@@ -145,54 +180,55 @@
       }
       .item circle,
       .item rect {
-        fill: #fff;
-        stroke: #444;
+        fill: var(--bg);
+        stroke: var(--node-stroke);
         stroke-width: 2;
         transition:
           fill 200ms,
           stroke 200ms;
       }
       .item text {
+        fill: var(--ink);
         text-anchor: middle;
         dominant-baseline: central;
         font-size: 15px;
       }
       .item.parent circle,
       .item.parent rect {
-        fill: #d6ecff;
-        stroke: #1f6fb5;
+        fill: var(--parent-fill);
+        stroke: var(--parent);
       }
       .item.child circle,
       .item.child rect {
-        fill: #d8f3dc;
-        stroke: #2d8a4e;
+        fill: var(--child-fill);
+        stroke: var(--child);
       }
       #math .parent {
-        color: #1f6fb5;
+        color: var(--parent);
         font-weight: 700;
       }
       #math .child {
-        color: #2d8a4e;
+        color: var(--child);
         font-weight: 700;
       }
       .item.swap circle,
       .item.swap rect {
-        fill: #d6ecff;
-        stroke: #1f6fb5;
+        fill: var(--parent-fill);
+        stroke: var(--parent);
       }
       .item.out circle,
       .item.out rect {
-        fill: #ffd9d6;
-        stroke: #b5321f;
+        fill: var(--out-fill);
+        stroke: var(--out);
       }
       .label {
         font-size: 13px;
         font-weight: 600;
-        fill: #666;
+        fill: var(--muted);
       }
       .index {
         font-size: 11px;
-        fill: #999;
+        fill: var(--faint);
         text-anchor: middle;
       }
     </style>
@@ -231,14 +267,13 @@
             markerHeight="6"
             orient="auto"
           >
-            <path d="M0 0 L10 5 L0 10 z" fill="#2d8a4e" />
+            <path class="arrowhead" d="M0 0 L10 5 L0 10 z" />
           </marker>
         </defs>
         <g id="edges"></g>
         <line
           id="arrow"
-          stroke="#2d8a4e"
-          stroke-width="2"
+          class="arrow"
           marker-end="url(#arrowhead)"
           visibility="hidden"
         />
