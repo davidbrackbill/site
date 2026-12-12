@@ -106,7 +106,6 @@ const { title, description = "" } = Astro.props;
   body::after {
     content: "";
     display: block;
-    height: 5rem;
   }
   a {
     color: inherit;
@@ -147,6 +146,9 @@ const { title, description = "" } = Astro.props;
     letter-spacing: -0.05em;
   }
   @media (min-width: 768px) {
+    body::after {
+      height: 5rem;
+    }
     header {
       flex-direction: row;
       padding: 1.5rem 0;
