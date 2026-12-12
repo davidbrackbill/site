@@ -98,7 +98,8 @@
       margin-left: auto;
     }
     #replay,
-    #stop {
+    #stop,
+    #hist {
       font: inherit;
       color: var(--ink);
       background: none;
@@ -163,7 +164,8 @@
       <div id="tabs"></div>
       <span id="status">Loading…</span><span id="clock"></span
       ><button id="replay" hidden>▶ Replay</button
-      ><button id="stop" hidden>■ Stop</button>
+      ><button id="stop" hidden>■ Stop</button
+      ><button id="hist" hidden>Hide histogram</button>
     </nav>
     <svg
       id="chart"
@@ -265,7 +267,7 @@
       HIST = 100,
       histH = 65,
       COL = { 1: 860, 2: 640 },
-      COLGAP = 40;
+      COLGAP = 16;
     const svg = document.getElementById("chart"),
       NS = "http://www.w3.org/2000/svg",
       tip = document.getElementById("tip");
@@ -427,7 +429,7 @@
           E(
             "text",
             { x: w / 2, y: 14, "text-anchor": "middle", class: "team" },
-            `${name} · ${g.nodes.filter((n) => n.side === "R").reduce((s, n) => s + n.now, 0)} FG pts`
+            `${name} · ${g.nodes.filter((n) => n.side === "R").reduce((s, n) => s + n.now, 0)} pts`
           );
         const drawn = g.links.map((l) => {
           const { sy, ty, h } = ease(`${pi}:link:${l.id}`, {
@@ -502,7 +504,7 @@
           });
           rect.addEventListener("mouseleave", clear);
         }
-        if (gameEnd)
+        if (t.hist)
           histogram(root, {
             name,
             rows,
@@ -543,11 +545,6 @@
         start += n <= 4 ? 720 : 300;
       }
       E("line", { x1: x0, x2: x1, y1: base, y2: base, class: "grid" });
-      E(
-        "text",
-        { x: x0 - 8, y: top + 10, "text-anchor": "end", class: "col" },
-        `Pts / ${BIN / 60} min`
-      );
       for (const [b, perPlayer] of binsOf(rows, upTo)) {
         let cum = 0;
         for (const player of m.scorers) {
@@ -586,7 +583,8 @@
       picker = document.getElementById("games"),
       status = document.getElementById("status"),
       clockEl = document.getElementById("clock"),
-      replayBtn = document.getElementById("replay");
+      replayBtn = document.getElementById("replay"),
+      histBtn = document.getElementById("hist");
     const CACHE_MS = 30 * 60 * 1000;
     const cached = (url) => {
       try {
@@ -638,7 +636,7 @@
       for (const c of data.header.competitions[0].competitors)
         teams[c.team.id] = { name: c.team.displayName, rows: [] };
       for (const p of data.plays) {
-        if (!p.scoringPlay || p.type.text.startsWith("Free Throw")) continue;
+        if (!p.scoringPlay) continue;
         const [scorer, assister] = p.participants.map(
           (x) => names[x.athlete.id] ?? x.athlete.id
         );
@@ -662,18 +660,26 @@
       clock = null,
       timer = null,
       gameEnd = 0;
-    let frame = 0;
+    let frame = 0,
+      showHist = true;
+    histBtn.onclick = () => {
+      showHist = !showHist;
+      histBtn.textContent = showHist ? "Hide histogram" : "Show histogram";
+      redraw();
+    };
     function redraw() {
       cancelAnimationFrame(frame);
       const upTo = clock ?? Infinity,
         n = current.length,
         w = COL[n] ?? COL[2];
+      const hist = gameEnd && showHist;
       svg.setAttribute(
         "viewBox",
-        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + (gameEnd ? HIST : 0)}`
+        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + (hist ? HIST : 0)}`
       );
       const target = {
         upTo,
+        hist,
         panels: current.map((p, i) => ({
           ...p,
           w,
@@ -726,7 +732,7 @@
     function showTeams(teams, end = 0) {
       resetReplay();
       gameEnd = end;
-      replayBtn.hidden = !end;
+      replayBtn.hidden = histBtn.hidden = !end;
       tabs.replaceChildren();
       const panels = Object.entries(teams).map(([name, rows]) => ({
         name,
