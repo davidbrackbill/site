@@ -633,6 +633,12 @@
       } catch {}
       return v;
     };
+    const matchup = (e) => {
+      const team = (side) =>
+        e.competitions[0].competitors.find((c) => c.homeAway === side).team
+          .name;
+      return `${team("away")} at ${team("home")}`;
+    };
     const gameDate = (iso) => {
       const d = new Date(iso);
       return `${d.getDate()} ${d.toLocaleString("en-US", { month: "short" })} ${d.getFullYear()}`;
@@ -885,7 +891,7 @@
           .sort((a, b) => b.date.localeCompare(a.date));
         if (!done.length) return useMock("No recent completed games found");
         for (const e of done)
-          picker.add(new Option(`${e.name} · ${gameDate(e.date)}`, e.id));
+          picker.add(new Option(`${matchup(e)} · ${gameDate(e.date)}`, e.id));
         picker.onchange = () => openGame(picker.value);
         picker.onchange();
       } catch (e) {
