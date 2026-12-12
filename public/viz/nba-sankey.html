@@ -220,8 +220,8 @@
   </style>
   <div class="card">
     <nav class="controls">
-      <select id="games"></select>
       <select id="team"></select>
+      <select id="games"></select>
       <div id="tabs"></div>
       <span id="status">Loading…</span><span id="clock"></span
       ><button id="replay" hidden>▶ Replay</button
@@ -600,38 +600,22 @@
       const [a, b] = teams;
       let ya = y(a.score) + 4,
         yb = y(b.score) + 4;
-      const lineH = narrowMQ.matches ? 30 : 16; // phones: name above score, since the gutter is narrow
-      if (Math.abs(ya - yb) < lineH)
-        ya <= yb ? (yb = ya + lineH) : (ya = yb + lineH); // keep the end labels from overlapping
+      if (Math.abs(ya - yb) < 16) ya <= yb ? (yb = ya + 16) : (ya = yb + 16); // keep the end labels from overlapping
       for (const [t, ty] of [
         [a, ya],
         [b, yb],
-      ]) {
-        const style = `fill:${t.color}`;
-        if (narrowMQ.matches) {
-          E(
-            "text",
-            {
-              x: x1 + 8,
-              y: ty - 8,
-              style,
-              "font-weight": 600,
-              "font-size": 12,
-            },
-            t.name
-          );
-          E(
-            "text",
-            { x: x1 + 8, y: ty + 6, style, "font-weight": 600 },
-            String(t.score)
-          );
-        } else
-          E(
-            "text",
-            { x: x1 + 8, y: ty, style, "font-weight": 600 },
-            `${t.name} ${t.score}`
-          );
-      }
+      ])
+        E(
+          "text",
+          {
+            x: x1 + 8,
+            y: ty,
+            style: `fill:${t.color}`,
+            "font-weight": 600,
+            "font-size": narrowMQ.matches ? 12 : 14, // phones have a narrower label gutter
+          },
+          t.name
+        );
     }
 
     function histogram(root, { rows, w, upTo, win, top, maxBin }) {
@@ -826,7 +810,10 @@
       redraw();
     }
     function updateClock() {
-      clockEl.textContent = clock !== null ? clockLabel(clock) : "";
+      clockEl.textContent =
+        clock !== null && clock < (win ? win.b : gameEnd)
+          ? clockLabel(clock)
+          : "";
     }
     function clearWindow() {
       win = null;
@@ -909,11 +896,14 @@
       updateClock();
       stopBtn.hidden = true;
     }
+    const replayEnd = () => (win ? win.b : gameEnd);
     const tick = () => {
       clock += 12;
-      if (clock >= (win ? win.b : gameEnd)) {
-        resetReplay();
-        return redraw();
+      if (clock >= replayEnd()) {
+        // pause on the final frame; the button replays from the start
+        clock = replayEnd();
+        setPlaying(false);
+        replayBtn.textContent = "▶ Replay";
       }
       updateClock();
       redraw();
@@ -924,7 +914,7 @@
       replayBtn.textContent = on ? "⏸ Pause" : "▶ Resume";
     }
     replayBtn.onclick = () => {
-      if (clock === null) {
+      if (clock === null || clock >= replayEnd()) {
         clock = win ? win.a : 0;
         stopBtn.hidden = false;
       }
