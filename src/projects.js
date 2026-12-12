@@ -43,7 +43,6 @@ export const projectEntries = projects
   .map(({ commit, id, ...project }) => ({
     ...project,
     ...commit,
-    href: `/projects/${id}`,
     label: "Last commit",
   }))
   .sort((a, b) => b.datetime.localeCompare(a.datetime));
