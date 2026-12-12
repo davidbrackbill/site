@@ -1,0 +1,11 @@
+---
+import Base from "../layouts/Base.astro";
+import Listing from "./Listing.astro";
+import { groupByYear } from "../listings.js";
+
+const { title, description, entries } = Astro.props;
+---
+
+<Base title={title} description={description}>
+  <Listing groups={groupByYear(entries)} byYear={false} />
+</Base>

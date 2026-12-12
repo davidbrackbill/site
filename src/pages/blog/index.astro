@@ -1,10 +1,10 @@
 ---
-import Base from "../../layouts/Base.astro";
-import Listing from "../../components/Listing.astro";
-import { groupByYear } from "../../listings.js";
+import ListPage from "../../components/ListPage.astro";
 import { posts } from "../../posts.js";
 ---
 
-<Base title="Blog | David Brackbill" description="Writing by David Brackbill">
-  <Listing groups={groupByYear(posts)} byYear={false} />
-</Base>
+<ListPage
+  title="Blog | David Brackbill"
+  description="Writing by David Brackbill"
+  entries={posts}
+/>
