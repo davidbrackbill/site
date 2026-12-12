@@ -527,7 +527,6 @@
         }
         if (gameEnd)
           histogram(root, {
-            name,
             rows,
             w,
             upTo: t.upTo,
@@ -540,7 +539,7 @@
       return !moving;
     }
 
-    function histogram(root, { name, rows, w, upTo, win, top, maxBin }) {
+    function histogram(root, { rows, w, upTo, win, top, maxBin }) {
       const E = (tag, a, txt) => el(tag, a, root, txt),
         m = metaFor(rows);
       const x0 = lx,
@@ -567,7 +566,14 @@
         start += n <= 4 ? 720 : 300;
       }
       E("line", { x1: x0, x2: x1, y1: base, y2: base, class: "grid" });
-      for (const [b, perPlayer] of binsOf(rows, upTo)) {
+      const inWindow = (b) => !win || (b * BIN >= win.a && b * BIN < win.b);
+      const bins = [...binsOf(rows, upTo)];
+      E(
+        "text",
+        { x: x1 + 8, y: top + histH / 2 + 4, "font-weight": 500 },
+        `${bins.filter(([b]) => inWindow(b)).reduce((sum, [, perPlayer]) => sum + stack(perPlayer), 0)} pts`
+      );
+      for (const [b, perPlayer] of bins) {
         let cum = 0;
         for (const player of m.scorers) {
           const pts = perPlayer.get(player);
@@ -578,8 +584,7 @@
             width: bw - 2,
             height: pts * unit,
             fill: m.color[player],
-            "fill-opacity":
-              win && (b * BIN < win.a || b * BIN >= win.b) ? 0.2 : 1,
+            "fill-opacity": inWindow(b) ? 1 : 0.2,
           });
           r.addEventListener("mousemove", (e) =>
             show(
@@ -627,6 +632,10 @@
         localStorage.setItem(url, JSON.stringify({ t: Date.now(), v }));
       } catch {}
       return v;
+    };
+    const gameDate = (iso) => {
+      const d = new Date(iso);
+      return `${d.getDate()} ${d.toLocaleString("en-US", { month: "short" })} ${d.getFullYear()}`;
     };
     const ymd = (d) => d.toLocaleDateString("en-CA").replaceAll("-", "");
 
@@ -876,7 +885,7 @@
           .sort((a, b) => b.date.localeCompare(a.date));
         if (!done.length) return useMock("No recent completed games found");
         for (const e of done)
-          picker.add(new Option(`${e.name} · ${e.date.slice(5, 10)}`, e.id));
+          picker.add(new Option(`${e.name} · ${gameDate(e.date)}`, e.id));
         picker.onchange = () => openGame(picker.value);
         picker.onchange();
       } catch (e) {
