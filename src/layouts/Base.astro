@@ -92,6 +92,19 @@ const { title, description = "" } = Astro.props;
       --page: linear-gradient(to bottom right, #1e293b, #020617);
       --page-fallback: #1e293b;
     }
+    /* phones: a gentler gradient, fixed to the screen so it never ends partway down the page */
+    @media (max-width: 767px) {
+      :root {
+        --page: linear-gradient(to bottom right, #1e293b, #0b1220);
+        --page-fallback: #0b1220;
+      }
+      html {
+        background: var(--page) fixed no-repeat var(--page-fallback);
+      }
+      html body {
+        background: none;
+      }
+    }
   }
   html {
     color-scheme: light dark;
