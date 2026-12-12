@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Feed from "../components/Feed.astro";
 import { projectEntries } from "../projects.js";
-import { snips } from "../snips.js";
+import { snipEntries } from "../snips.js";
 ---
 
 <Base
@@ -14,7 +14,7 @@ import { snips } from "../snips.js";
     LaunchDarkly.
   </p>
   <Feed heading="Projects" href="/projects" entries={projectEntries} />
-  <Feed id="snips" heading="Snips" href="/snips" entries={snips} />
+  <Feed id="snips" heading="Snips" href="/snips" entries={snipEntries} />
 </Base>
 
 <style is:global>
