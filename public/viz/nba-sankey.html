@@ -320,10 +320,26 @@
       return bins;
     };
     const stack = (m) => [...m.values()].reduce((a, b) => a + b, 0);
-    const heat = (rank, count) => {
-      const t = Math.min(1, rank / Math.max(1, count - 1));
-      return `hsl(${Math.round(t * 230)},${Math.round(85 - 40 * t)}%,${Math.round(50 + 4 * t)}%)`;
-    };
+    const PAL = [
+      "#257de0",
+      "#f47230",
+      "#00b894",
+      "#f2a600",
+      "#ee7fac",
+      "#6a4ce2",
+      "#ec4647",
+      "#008a17",
+    ];
+    const mute = (hex, t) =>
+      "#" +
+      [1, 3, 5]
+        .map((i) => {
+          const v = parseInt(hex.slice(i, i + 2), 16);
+          return Math.round(v + (136 - v) * t)
+            .toString(16)
+            .padStart(2, "0");
+        })
+        .join("");
     const metas = new WeakMap();
     function metaFor(rows) {
       if (metas.has(rows)) return metas.get(rows);
@@ -332,11 +348,20 @@
       for (const sd of ["L", "R"])
         order(final.side[sd], sd, rank).forEach((o, i) => (rank[sd][o.n] = i));
       const players = [...new Set(rows.flatMap((r) => [r[1], r[2]]))].sort();
-      const scorerCount = Object.keys(rank.R).length;
+      const listed = Object.keys(rank.L).sort((a, b) => rank.L[a] - rank.L[b]);
+      const byPosition = [
+        ...listed,
+        ...players
+          .filter((p) => !(p in rank.L))
+          .sort((a, b) => rank.R[a] - rank.R[b]),
+      ];
       const m = {
         rank,
         color: Object.fromEntries(
-          players.map((p) => [p, heat(rank.R[p] ?? scorerCount, scorerCount)])
+          byPosition.map((p, i) => [
+            p,
+            mute(PAL[i % PAL.length], Math.min(0.65, i * 0.09)),
+          ])
         ),
         scorers: Object.keys(rank.R).sort((a, b) => rank.R[a] - rank.R[b]),
         maxBin: Math.max(1, ...[...binsOf(rows, Infinity).values()].map(stack)),
