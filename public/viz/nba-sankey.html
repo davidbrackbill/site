@@ -31,14 +31,14 @@
       font:
         14px system-ui,
         sans-serif;
-      padding: 28px;
+      padding: 16px;
       box-sizing: border-box;
     }
     .card {
       background: var(--surface);
       height: 100%;
       box-sizing: border-box;
-      padding: 32px 48px;
+      padding: 8px 32px 20px;
       border-radius: 8px;
       display: flex;
       flex-direction: column;
@@ -46,8 +46,10 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 20px;
-      margin-bottom: 12px;
+      gap: 24px;
+      height: 52px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--dim);
     }
     select {
       font: inherit;
@@ -70,6 +72,28 @@
       min-width: 6em;
       text-align: right;
     }
+    #tabs {
+      display: flex;
+      align-self: stretch;
+    }
+    #tabs button {
+      font: inherit;
+      color: var(--ink2);
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      padding: 0 16px;
+      cursor: pointer;
+    }
+    #tabs button:hover {
+      color: var(--ink);
+    }
+    #tabs button.on {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+      font-weight: 600;
+    }
     #replay {
       margin-left: auto;
     }
@@ -82,23 +106,6 @@
       border-radius: 6px;
       padding: 6px 14px;
       cursor: pointer;
-    }
-    #tabs {
-      display: flex;
-      gap: 4px;
-    }
-    #tabs button {
-      font: inherit;
-      color: var(--ink2);
-      background: none;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      padding: 6px 14px;
-      cursor: pointer;
-    }
-    #tabs button.on {
-      color: var(--ink);
-      border-bottom-color: var(--ink);
     }
     .num {
       fill: var(--ink2);
@@ -151,14 +158,18 @@
     }
   </style>
   <div class="card">
-    <div class="controls">
+    <nav class="controls">
       <select id="games"></select>
       <div id="tabs"></div>
       <span id="status">Loading…</span><span id="clock"></span
       ><button id="replay" hidden>▶ Replay</button
       ><button id="stop" hidden>■ Stop</button>
-    </div>
-    <svg id="chart" viewBox="0 0 860 440"></svg>
+    </nav>
+    <svg
+      id="chart"
+      viewBox="0 0 860 440"
+      preserveAspectRatio="xMidYMin meet"
+    ></svg>
   </div>
   <div id="tip"></div>
   <script>
@@ -244,16 +255,17 @@
       "#ec4647",
       "#008a17",
     ];
-    const W = 860,
-      padT = 40,
+    const padT = 40,
       bot = 24,
       gap = 12,
       nodeW = 14,
       lx = 150,
-      rx = W - 150 - nodeW,
       BIN = 120,
-      HIST = 170,
-      histH = 130;
+      BAND = 440,
+      HIST = 100,
+      histH = 65,
+      COL = { 1: 860, 2: 640 },
+      COLGAP = 40;
     const svg = document.getElementById("chart"),
       NS = "http://www.w3.org/2000/svg",
       tip = document.getElementById("tip");
@@ -399,25 +411,22 @@
         return (next[id] = cur);
       };
       svg.replaceChildren();
-      const versus = t.panels.length > 1;
-      t.panels.forEach(({ name, g, y0 }, pi) => {
-        el(
+      const versus = t.panels.length > 1,
+        maxBin = Math.max(...t.panels.map((p) => metaFor(p.rows).maxBin));
+      t.panels.forEach(({ name, g, rows, px, w }, pi) => {
+        const root = el("g", { transform: `translate(${px},0)` }),
+          E = (tag, a, txt) => el(tag, a, root, txt),
+          rx = w - 150 - nodeW;
+        E(
           "text",
-          { x: lx - 8, y: y0 + 14, "text-anchor": "end", class: "col" },
-          svg,
+          { x: lx - 8, y: 14, "text-anchor": "end", class: "col" },
           "Assisted by"
         );
-        el(
-          "text",
-          { x: rx + nodeW + 8, y: y0 + 14, class: "col" },
-          svg,
-          "Scored by"
-        );
+        E("text", { x: rx + nodeW + 8, y: 14, class: "col" }, "Scored by");
         if (versus)
-          el(
+          E(
             "text",
-            { x: W / 2, y: y0 + 14, "text-anchor": "middle", class: "team" },
-            svg,
+            { x: w / 2, y: 14, "text-anchor": "middle", class: "team" },
             `${name} · ${g.nodes.filter((n) => n.side === "R").reduce((s, n) => s + n.now, 0)} FG pts`
           );
         const drawn = g.links.map((l) => {
@@ -431,8 +440,8 @@
             xm = (x0 + x1) / 2;
           return {
             l,
-            p: el("path", {
-              d: `M${x0},${y0 + sy}C${xm},${y0 + sy} ${xm},${y0 + ty} ${x1},${y0 + ty}L${x1},${y0 + ty + h}C${xm},${y0 + ty + h} ${xm},${y0 + sy + h} ${x0},${y0 + sy + h}Z`,
+            p: E("path", {
+              d: `M${x0},${sy}C${xm},${sy} ${xm},${ty} ${x1},${ty}L${x1},${ty + h}C${xm},${ty + h} ${xm},${sy + h} ${x0},${sy + h}Z`,
               class: "flow",
               fill: g.color[l.a],
             }),
@@ -461,24 +470,20 @@
             left = d.side === "L",
             x = left ? lx : rx,
             tx = left ? x - 8 : x + nodeW + 8;
-          const rect = el("rect", {
+          const rect = E("rect", {
             x,
-            y: y0 + y,
+            y,
             width: nodeW,
             height: h,
             rx: 3,
             fill: g.color[d.n],
           });
-          const label = el(
-            "text",
-            {
-              x: tx,
-              y: y0 + y + h / 2 + 4,
-              "text-anchor": left ? "end" : "start",
-              "font-weight": 500,
-            },
-            svg
-          );
+          const label = E("text", {
+            x: tx,
+            y: y + h / 2 + 4,
+            "text-anchor": left ? "end" : "start",
+            "font-weight": 500,
+          });
           el("tspan", {}, label, d.n);
           el(
             "tspan",
@@ -497,94 +502,80 @@
           });
           rect.addEventListener("mouseleave", clear);
         }
+        if (gameEnd)
+          histogram(root, {
+            name,
+            rows,
+            w,
+            upTo: t.upTo,
+            top: BAND + 10,
+            maxBin,
+          });
       });
-      if (gameEnd) histogram(t);
       shown = next;
       return !moving;
     }
 
-    function histogram({ panels, upTo, histTop }) {
+    function histogram(root, { name, rows, w, upTo, top, maxBin }) {
+      const E = (tag, a, txt) => el(tag, a, root, txt),
+        m = metaFor(rows);
       const x0 = lx,
-        x1 = rx + nodeW,
+        x1 = w - 150,
         nb = Math.ceil(gameEnd / BIN),
         bw = (x1 - x0) / nb,
-        xAt = (sec) => x0 + (sec / (nb * BIN)) * (x1 - x0),
-        versus = panels.length > 1;
-      const metas2 = panels.map((p) => metaFor(p.rows)),
-        maxBin = Math.max(...metas2.map((m) => m.maxBin));
-      const base = histTop + (versus ? histH / 2 : histH),
-        unit = ((versus ? histH / 2 : histH) * 0.92) / maxBin;
+        xAt = (sec) => x0 + (sec / (nb * BIN)) * (x1 - x0);
+      const base = top + histH,
+        unit = (histH * 0.92) / maxBin;
       let start = 0;
       for (let n = 1; start < gameEnd; n++) {
-        el("line", {
+        E("line", {
           x1: xAt(start),
           x2: xAt(start),
-          y1: histTop,
-          y2: histTop + histH,
+          y1: top,
+          y2: base,
           class: "grid",
         });
-        el(
+        E(
           "text",
-          { x: xAt(start) + 4, y: histTop + histH + 14, class: "tick" },
-          svg,
+          { x: xAt(start) + 4, y: base + 14, class: "tick" },
           n <= 4 ? "Q" + n : "OT" + (n - 4)
         );
         start += n <= 4 ? 720 : 300;
       }
-      el("line", { x1: x0, x2: x1, y1: base, y2: base, class: "grid" });
-      el(
+      E("line", { x1: x0, x2: x1, y1: base, y2: base, class: "grid" });
+      E(
         "text",
-        { x: x0 - 8, y: histTop + 10, "text-anchor": "end", class: "col" },
-        svg,
+        { x: x0 - 8, y: top + 10, "text-anchor": "end", class: "col" },
         `Pts / ${BIN / 60} min`
       );
-      panels.forEach(({ name, rows }, i) => {
-        const m = metas2[i],
-          dir = versus && i === 1 ? 1 : -1;
-        if (versus)
-          el(
-            "text",
-            {
-              x: x0 - 8,
-              y: base + (dir < 0 ? -6 : 14),
-              "text-anchor": "end",
-              class: "tick",
-            },
-            svg,
-            name
+      for (const [b, perPlayer] of binsOf(rows, upTo)) {
+        let cum = 0;
+        for (const player of m.scorers) {
+          const pts = perPlayer.get(player);
+          if (!pts) continue;
+          const r = E("rect", {
+            x: x0 + b * bw + 1,
+            y: base - (cum + pts) * unit,
+            width: bw - 2,
+            height: pts * unit,
+            fill: m.color[player],
+          });
+          r.addEventListener("mousemove", (e) =>
+            show(
+              e,
+              `${player}: <b>${pts}</b> pts · minutes ${(b * BIN) / 60}–${((b + 1) * BIN) / 60}`
+            )
           );
-        for (const [b, perPlayer] of binsOf(rows, upTo)) {
-          let cum = 0;
-          for (const player of m.scorers) {
-            const pts = perPlayer.get(player);
-            if (!pts) continue;
-            const r = el("rect", {
-              x: x0 + b * bw + 1,
-              y: dir < 0 ? base - (cum + pts) * unit : base + cum * unit,
-              width: bw - 2,
-              height: pts * unit,
-              fill: m.color[player],
-            });
-            r.addEventListener("mousemove", (e) =>
-              show(
-                e,
-                `${player}: <b>${pts}</b> pts · minutes ${(b * BIN) / 60}–${((b + 1) * BIN) / 60}${versus ? " · " + name : ""}`
-              )
-            );
-            r.addEventListener(
-              "mouseleave",
-              () => (tip.style.display = "none")
-            );
-            cum += pts;
-          }
+          r.addEventListener("mouseleave", () => (tip.style.display = "none"));
+          cum += pts;
         }
-      });
+      }
       if (upTo !== Infinity)
-        el("line", {
+        E("line", {
           x1: xAt(upTo),
           x2: xAt(upTo),
-          y1: histTop,
-          y2: histTop + histH,
+          y1: top,
+          y2: base,
           stroke: "currentColor",
           "stroke-opacity": 0.5,
         });
@@ -675,16 +666,19 @@
     function redraw() {
       cancelAnimationFrame(frame);
       const upTo = clock ?? Infinity,
-        bandH = current.length > 1 ? 340 : 440,
-        histTop = current.length * bandH + 10;
-      svg.setAttribute("viewBox", `0 0 ${W} ${histTop + (gameEnd ? HIST : 0)}`);
+        n = current.length,
+        w = COL[n] ?? COL[2];
+      svg.setAttribute(
+        "viewBox",
+        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + (gameEnd ? HIST : 0)}`
+      );
       const target = {
         upTo,
-        histTop,
         panels: current.map((p, i) => ({
           ...p,
-          y0: i * bandH,
-          g: geometry(p.rows, upTo, bandH),
+          w,
+          px: i * (w + COLGAP),
+          g: geometry(p.rows, upTo, BAND),
         })),
       };
       if (clock === null) return paint(target, 1);
