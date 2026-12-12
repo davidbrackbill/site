@@ -176,78 +176,6 @@
   </div>
   <div id="tip"></div>
   <script>
-    const MOCK = {
-      Lakers: [
-        [2, "Doncic", "Reaves"],
-        [3, "Doncic", "James"],
-        [2, "Doncic", "Hachimura"],
-        [2, "Doncic", "Reaves"],
-        [3, "Doncic", "Reaves"],
-        [2, "James", "Doncic"],
-        [3, "James", "Doncic"],
-        [2, "James", "Reaves"],
-        [3, "James", "Doncic"],
-        [2, "James", "Hayes"],
-        [2, "James", "Doncic"],
-        [2, "Reaves", "Doncic"],
-        [3, "Reaves", "Doncic"],
-        [3, "Reaves", "James"],
-        [2, "Reaves", "James"],
-        [3, "Hachimura", "Doncic"],
-        [3, "Hachimura", "James"],
-        [2, "Hachimura", "Reaves"],
-        [2, "Hachimura", "Doncic"],
-        [2, "Ayton", "Doncic"],
-        [2, "Ayton", "James"],
-        [2, "Ayton", "Reaves"],
-        [3, "Knecht", "Reaves"],
-        [3, "Knecht", "Doncic"],
-        [2, "Hayes", "Reaves"],
-        [2, "Hayes", "Doncic"],
-        [2, "Hayes", "James"],
-        [3, "Doncic", "Doncic"],
-        [1, "Doncic", "Doncic"],
-        [2, "Doncic", "Doncic"],
-        [2, "James", "James"],
-        [2, "Reaves", "Reaves"],
-        [1, "Reaves", "Reaves"],
-        [2, "Ayton", "Ayton"],
-        [2, "Knecht", "Knecht"],
-      ],
-      Nuggets: [
-        [2, "Jokic", "Murray"],
-        [3, "Jokic", "Murray"],
-        [2, "Jokic", "Porter Jr."],
-        [2, "Jokic", "Westbrook"],
-        [2, "Jokic", "Murray"],
-        [2, "Murray", "Jokic"],
-        [3, "Murray", "Jokic"],
-        [2, "Murray", "Jokic"],
-        [3, "Murray", "Gordon"],
-        [2, "Murray", "Westbrook"],
-        [2, "Murray", "Jokic"],
-        [3, "Porter Jr.", "Jokic"],
-        [3, "Porter Jr.", "Murray"],
-        [3, "Porter Jr.", "Jokic"],
-        [2, "Porter Jr.", "Westbrook"],
-        [2, "Gordon", "Jokic"],
-        [2, "Gordon", "Murray"],
-        [2, "Gordon", "Jokic"],
-        [2, "Gordon", "Westbrook"],
-        [3, "Braun", "Jokic"],
-        [2, "Braun", "Murray"],
-        [2, "Braun", "Westbrook"],
-        [2, "Westbrook", "Jokic"],
-        [2, "Westbrook", "Murray"],
-        [3, "Jokic", "Jokic"],
-        [2, "Jokic", "Jokic"],
-        [2, "Murray", "Murray"],
-        [3, "Murray", "Murray"],
-        [2, "Braun", "Braun"],
-        [2, "Westbrook", "Westbrook"],
-        [2, "Gordon", "Gordon"],
-      ],
-    };
     const padT = 40,
       bot = 24,
       gap = 12,
@@ -278,7 +206,7 @@
 
     function tally(rows, upTo, win) {
       const pts = new Map();
-      for (const [p, s, a, t = 0] of rows)
+      for (const [p, s, a, t] of rows)
         if (t <= upTo && (!win || (t >= win.a && t < win.b)))
           pts.set(a + "|" + s, (pts.get(a + "|" + s) || 0) + p);
       const links = [...pts].map(([id, now]) => {
@@ -310,7 +238,7 @@
 
     const binsOf = (rows, upTo) => {
       const bins = new Map();
-      for (const [p, s, , t = 0] of rows)
+      for (const [p, s, , t] of rows)
         if (t <= upTo) {
           const b = Math.floor(t / BIN),
             m = bins.get(b) ?? new Map();
@@ -525,15 +453,14 @@
           });
           rect.addEventListener("mouseleave", clear);
         }
-        if (gameEnd)
-          histogram(root, {
-            rows,
-            w,
-            upTo: t.upTo,
-            win: t.win,
-            top: BAND + 10,
-            maxBin,
-          });
+        histogram(root, {
+          rows,
+          w,
+          upTo: t.upTo,
+          win: t.win,
+          top: BAND + 10,
+          maxBin,
+        });
       });
       shown = next;
       return !moving;
@@ -613,25 +540,10 @@
       status = document.getElementById("status"),
       clockEl = document.getElementById("clock"),
       replayBtn = document.getElementById("replay");
-    const CACHE_MS = 30 * 60 * 1000;
-    const cached = (url) => {
-      try {
-        const hit = JSON.parse(localStorage.getItem(url));
-        return hit && Date.now() - hit.t < CACHE_MS ? hit.v : null;
-      } catch {
-        return null;
-      }
-    };
     const getJSON = async (url) => {
-      const hit = cached(url);
-      if (hit) return hit;
       const r = await fetch(url);
       if (!r.ok) throw new Error(`${r.status} ${url}`);
-      const v = await r.json();
-      try {
-        localStorage.setItem(url, JSON.stringify({ t: Date.now(), v }));
-      } catch {}
-      return v;
+      return r.json();
     };
     const matchup = (e) => {
       const team = (side) =>
@@ -744,7 +656,6 @@
       redraw();
     }
     svg.addEventListener("mousedown", (e) => {
-      if (!gameEnd) return;
       const p = svgPoint(e),
         top = BAND + 10;
       if (p.y < top || p.y > top + histH) return;
@@ -773,7 +684,7 @@
         w = COL[n] ?? COL[2];
       svg.setAttribute(
         "viewBox",
-        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + (gameEnd ? HIST : 0)}`
+        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + HIST}`
       );
       const target = {
         upTo,
@@ -828,12 +739,12 @@
       redraw();
     };
 
-    function showTeams(teams, end = 0) {
+    function showTeams(teams, end) {
       win = null;
       clearBtn.hidden = true;
       resetReplay();
       gameEnd = end;
-      replayBtn.hidden = !end;
+      replayBtn.hidden = false;
       tabs.replaceChildren();
       const panels = Object.entries(teams).map(([name, rows]) => ({
         name,
@@ -867,12 +778,6 @@
       }
     }
 
-    function useMock(reason) {
-      picker.replaceChildren(new Option("Lakers vs. Nuggets (mock data)"));
-      status.textContent = reason;
-      showTeams(MOCK);
-    }
-
     (async () => {
       try {
         const days = Array.from({ length: 7 }, (_, i) =>
@@ -889,13 +794,16 @@
         const done = events
           .filter((e) => e.status.type.completed)
           .sort((a, b) => b.date.localeCompare(a.date));
-        if (!done.length) return useMock("No recent completed games found");
+        if (!done.length) {
+          status.textContent = "No recent completed games found";
+          return;
+        }
         for (const e of done)
           picker.add(new Option(`${matchup(e)} · ${gameDate(e.date)}`, e.id));
         picker.onchange = () => openGame(picker.value);
         picker.onchange();
       } catch (e) {
-        useMock(`ESPN unavailable (${e.message}); showing mock data`);
+        status.textContent = `ESPN unavailable (${e.message})`;
       }
     })();
   </script>
