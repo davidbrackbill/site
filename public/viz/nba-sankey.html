@@ -98,8 +98,7 @@
       margin-left: auto;
     }
     #replay,
-    #stop,
-    #hist {
+    #stop {
       font: inherit;
       color: var(--ink);
       background: none;
@@ -164,8 +163,7 @@
       <div id="tabs"></div>
       <span id="status">Loading…</span><span id="clock"></span
       ><button id="replay" hidden>▶ Replay</button
-      ><button id="stop" hidden>■ Stop</button
-      ><button id="hist" hidden>Hide histogram</button>
+      ><button id="stop" hidden>■ Stop</button>
     </nav>
     <svg
       id="chart"
@@ -504,7 +502,7 @@
           });
           rect.addEventListener("mouseleave", clear);
         }
-        if (t.hist)
+        if (gameEnd)
           histogram(root, {
             name,
             rows,
@@ -583,8 +581,7 @@
       picker = document.getElementById("games"),
       status = document.getElementById("status"),
       clockEl = document.getElementById("clock"),
-      replayBtn = document.getElementById("replay"),
-      histBtn = document.getElementById("hist");
+      replayBtn = document.getElementById("replay");
     const CACHE_MS = 30 * 60 * 1000;
     const cached = (url) => {
       try {
@@ -660,26 +657,18 @@
       clock = null,
       timer = null,
       gameEnd = 0;
-    let frame = 0,
-      showHist = true;
-    histBtn.onclick = () => {
-      showHist = !showHist;
-      histBtn.textContent = showHist ? "Hide histogram" : "Show histogram";
-      redraw();
-    };
+    let frame = 0;
     function redraw() {
       cancelAnimationFrame(frame);
       const upTo = clock ?? Infinity,
         n = current.length,
         w = COL[n] ?? COL[2];
-      const hist = gameEnd && showHist;
       svg.setAttribute(
         "viewBox",
-        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + (hist ? HIST : 0)}`
+        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + (gameEnd ? HIST : 0)}`
       );
       const target = {
         upTo,
-        hist,
         panels: current.map((p, i) => ({
           ...p,
           w,
@@ -732,7 +721,7 @@
     function showTeams(teams, end = 0) {
       resetReplay();
       gameEnd = end;
-      replayBtn.hidden = histBtn.hidden = !end;
+      replayBtn.hidden = !end;
       tabs.replaceChildren();
       const panels = Object.entries(teams).map(([name, rows]) => ({
         name,
