@@ -126,6 +126,7 @@
       min-height: 0;
       width: 100%;
       user-select: none;
+      touch-action: none; /* a finger drag brushes instead of scrolling the page */
     }
     .flow {
       fill-opacity: 0.55;
@@ -172,11 +173,27 @@
       select {
         font-size: 16px;
         max-width: 100%;
-        flex: 1 1 40%;
+        flex: 1 1 100%;
         min-width: 0;
       }
+      /* row 1: game picker; row 2: tabs with Replay/Stop inline; row 3: status, clock */
       #tabs {
-        flex: 1 1 100%;
+        flex: 1 1 0;
+        order: 1;
+      }
+      #replay,
+      #stop {
+        order: 2;
+      }
+      #clear {
+        order: 3;
+      }
+      #status,
+      #clock {
+        order: 4;
+      }
+      #team {
+        display: none;
       }
       #tabs button:last-child {
         display: none;
@@ -193,6 +210,11 @@
       }
       #replay {
         margin-left: 0;
+        padding: 6px 10px;
+      }
+      #stop,
+      #clear {
+        padding: 6px 10px;
       }
     }
   </style>
@@ -499,7 +521,7 @@
           maxBin,
         });
       });
-      if (t.panels.length > 1) scoreChart(t);
+      if (t.score) scoreChart(t);
       shown = next;
       return !moving;
     }
@@ -507,10 +529,10 @@
     // Versus only: cumulative score of each team over game time, with the brushed window shaded
     const SCORE_GAP = 20,
       SCORE_H = 130;
-    function scoreChart({ panels, upTo, win }) {
+    // Drawn under Versus, and under the single team view on phones (which have no Versus tab)
+    function scoreChart({ score: { teams: panels, W }, upTo, win }) {
       const E = (tag, a, txt) => el(tag, a, svg, txt);
-      const W = panels.length * panels[0].w + (panels.length - 1) * COLGAP,
-        x0 = lx,
+      const x0 = lx,
         x1 = W - lx,
         top = BAND + 10 + HIST + SCORE_GAP,
         base = top + SCORE_H,
@@ -578,16 +600,38 @@
       const [a, b] = teams;
       let ya = y(a.score) + 4,
         yb = y(b.score) + 4;
-      if (Math.abs(ya - yb) < 16) ya <= yb ? (yb = ya + 16) : (ya = yb + 16); // keep the end labels from overlapping
+      const lineH = narrowMQ.matches ? 30 : 16; // phones: name above score, since the gutter is narrow
+      if (Math.abs(ya - yb) < lineH)
+        ya <= yb ? (yb = ya + lineH) : (ya = yb + lineH); // keep the end labels from overlapping
       for (const [t, ty] of [
         [a, ya],
         [b, yb],
-      ])
-        E(
-          "text",
-          { x: x1 + 8, y: ty, style: `fill:${t.color}`, "font-weight": 600 },
-          `${t.name} ${t.score}`
-        );
+      ]) {
+        const style = `fill:${t.color}`;
+        if (narrowMQ.matches) {
+          E(
+            "text",
+            {
+              x: x1 + 8,
+              y: ty - 8,
+              style,
+              "font-weight": 600,
+              "font-size": 12,
+            },
+            t.name
+          );
+          E(
+            "text",
+            { x: x1 + 8, y: ty + 6, style, "font-weight": 600 },
+            String(t.score)
+          );
+        } else
+          E(
+            "text",
+            { x: x1 + 8, y: ty, style, "font-weight": 600 },
+            `${t.name} ${t.score}`
+          );
+      }
     }
 
     function histogram(root, { rows, w, upTo, win, top, maxBin }) {
@@ -790,31 +834,29 @@
       updateClock();
       redraw();
     }
-    svg.addEventListener("mousedown", (e) => {
+    svg.addEventListener("pointerdown", (e) => {
+      // pointer events cover mouse, touch and pen
       const p = svgPoint(e),
         top = BAND + 10,
         sTop = top + HIST + SCORE_GAP,
-        inScore = lastPanels.length > 1 && p.y >= sTop && p.y <= sTop + SCORE_H;
+        inScore = lastScoreW && p.y >= sTop && p.y <= sTop + SCORE_H;
       if (!inScore && (p.y < top || p.y > top + histH)) return;
       // the score chart spans every panel, so it brushes like one wide panel
-      const wide = {
-          px: 0,
-          w:
-            lastPanels.length * lastPanels[0].w +
-            (lastPanels.length - 1) * COLGAP,
-        },
-        pn = inScore
-          ? wide
-          : lastPanels.find((q) => p.x >= q.px + lx && p.x <= q.px + q.w - lx);
+      const pn = inScore
+        ? { px: 0, w: lastScoreW }
+        : lastPanels.find((q) => p.x >= q.px + lx && p.x <= q.px + q.w - lx);
       if (!pn) return;
       e.preventDefault();
       drag = { pn, anchor: binOf(pn, p.x) };
       setWindow(drag.anchor, drag.anchor);
     });
-    window.addEventListener("mousemove", (e) => {
+    window.addEventListener("pointermove", (e) => {
       if (drag) setWindow(drag.anchor, binOf(drag.pn, svgPoint(e).x));
     });
-    window.addEventListener("mouseup", () => {
+    window.addEventListener("pointerup", () => {
+      drag = null;
+    });
+    window.addEventListener("pointercancel", () => {
       drag = null;
     });
     document.addEventListener("keydown", (e) => {
@@ -826,13 +868,17 @@
       const upTo = clock ?? Infinity,
         n = current.length,
         w = COL[n] ?? COL[2];
+      const W = n * w + (n - 1) * COLGAP,
+        score = n > 1 || narrowMQ.matches ? { teams: allTeams, W } : null;
+      lastScoreW = score && W;
       svg.setAttribute(
         "viewBox",
-        `0 0 ${n * w + (n - 1) * COLGAP} ${BAND + 10 + HIST + (n > 1 ? SCORE_GAP + SCORE_H + 16 : 0)}`
+        `0 0 ${W} ${BAND + 10 + HIST + (score ? SCORE_GAP + SCORE_H + 16 : 0)}`
       );
       const target = {
         upTo,
         win,
+        score,
         panels: current.map((p, i) => ({
           ...p,
           w,
@@ -890,7 +936,9 @@
       redraw();
     };
 
-    let selTab = 0;
+    let selTab = 0,
+      allTeams = [], // both teams, for the score chart
+      lastScoreW = null; // width of the score chart, or null when it isn't shown
     function showTeams(teams, end, keep = false) {
       // keep: live refresh, preserving tab, window and replay
       if (!keep) {
@@ -906,6 +954,7 @@
         name,
         rows,
       }));
+      allTeams = panels;
       const views = [...panels.map((p) => [p.name, [p]]), ["Versus", panels]];
       for (const [i, [label, view]] of views.entries()) {
         const b = document.createElement("button");
