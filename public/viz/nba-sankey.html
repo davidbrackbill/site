@@ -69,7 +69,7 @@
     }
     #clock {
       font-variant-numeric: tabular-nums;
-      min-width: 6em;
+      min-width: 12em;
       text-align: right;
     }
     #tabs {
@@ -166,7 +166,7 @@
       <span id="status">Loading…</span><span id="clock"></span
       ><button id="replay" hidden>▶ Replay</button
       ><button id="stop" hidden>■ Stop</button
-      ><button id="clear" hidden>Clear</button>
+      ><button id="clear" hidden>Clear window</button>
     </nav>
     <svg
       id="chart"
@@ -704,12 +704,21 @@
         hi = Math.max(a, b);
       win = { a: lo * BIN, b: (hi + 1) * BIN };
       clearBtn.hidden = false;
-      clearBtn.textContent = `Clear ${win.a / 60}–${win.b / 60} min`;
+      updateClock();
       redraw();
+    }
+    function updateClock() {
+      clockEl.textContent = [
+        win && `${win.a / 60}–${win.b / 60} min`,
+        clock !== null && clockLabel(clock),
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     function clearWindow() {
       win = null;
       clearBtn.hidden = true;
+      updateClock();
       redraw();
     }
     svg.addEventListener("mousedown", (e) => {
@@ -767,16 +776,16 @@
       timer = null;
       clock = null;
       replayBtn.textContent = "▶ Replay";
-      clockEl.textContent = "";
+      updateClock();
       stopBtn.hidden = true;
     }
     const tick = () => {
       clock += 12;
-      if (clock >= gameEnd) {
+      if (clock >= (win ? win.b : gameEnd)) {
         resetReplay();
         return redraw();
       }
-      clockEl.textContent = clockLabel(clock);
+      updateClock();
       redraw();
     };
     function setPlaying(on) {
@@ -786,7 +795,7 @@
     }
     replayBtn.onclick = () => {
       if (clock === null) {
-        clock = 0;
+        clock = win ? win.a : 0;
         stopBtn.hidden = false;
       }
       setPlaying(!timer);
@@ -798,11 +807,11 @@
     };
 
     function showTeams(teams, end = 0) {
+      win = null;
+      clearBtn.hidden = true;
       resetReplay();
       gameEnd = end;
       replayBtn.hidden = !end;
-      win = null;
-      clearBtn.hidden = true;
       tabs.replaceChildren();
       const panels = Object.entries(teams).map(([name, rows]) => ({
         name,
