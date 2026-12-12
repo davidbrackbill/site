@@ -161,6 +161,9 @@
       .hint {
         padding: 0.25rem 0;
       }
+      .busy .hint {
+        color: var(--faint);
+      }
       .arrow {
         stroke: var(--child);
         stroke-width: 2;
@@ -614,6 +617,7 @@
       function updateButtons() {
         $("random").disabled = busy || heap.length >= CAPACITY;
         $("extract").disabled = busy || heap.length === 0;
+        document.body.classList.toggle("busy", busy);
       }
 
       async function run(title, op, showPositions = false) {
