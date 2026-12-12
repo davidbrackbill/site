@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-VIMMER_REF=c9c4290e520e2d152bed5799337a90e9d18076a8
+VIMMER_REF=d6a184eaadd1c7776c6a0f1a823804432ba8d6fc
 checkout=$(mktemp -d)
 trap 'rm -rf "$checkout"' EXIT
 git clone --quiet https://github.com/davidbrackbill/vimmer.git "$checkout"
