@@ -1,8 +1,8 @@
 ---
-const { entries, heading, href } = Astro.props;
+const { entries, heading, href, id } = Astro.props;
 ---
 
-<section class="feed-section">
+<section class="feed-section" id={id}>
   {heading && (
     <h2 class="feed-heading">
       <a href={href}>{heading}</a>
