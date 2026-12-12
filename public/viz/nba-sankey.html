@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NBA assist flows</title>
+  <style>
+    :root {
+      --bg: #f9f9f9;
+      --surface: #fff;
+      --ink: #191919;
+      --ink2: #666;
+      --dim: #c4c4c4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0b0b;
+        --surface: #191919;
+        --ink: #efefef;
+        --ink2: #9c9c9c;
+        --dim: #444;
+      }
+    }
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px system-ui,
+        sans-serif;
+      padding: 28px;
+      box-sizing: border-box;
+    }
+    .card {
+      background: var(--surface);
+      height: 100%;
+      box-sizing: border-box;
+      padding: 32px 48px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 12px;
+    }
+    select {
+      font: inherit;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface);
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 4px;
+      cursor: pointer;
+      max-width: 50%;
+    }
+    #status,
+    #clock {
+      color: var(--ink2);
+    }
+    #clock {
+      font-variant-numeric: tabular-nums;
+      min-width: 6em;
+      text-align: right;
+    }
+    #replay {
+      margin-left: auto;
+    }
+    #replay,
+    #stop {
+      font: inherit;
+      color: var(--ink);
+      background: none;
+      border: 1px solid var(--ink2);
+      border-radius: 6px;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+    #tabs {
+      display: flex;
+      gap: 4px;
+    }
+    #tabs button {
+      font: inherit;
+      color: var(--ink2);
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+    #tabs button.on {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+    }
+    .num {
+      fill: var(--ink2);
+      font-weight: 400;
+    }
+    .grid {
+      stroke: var(--dim);
+      stroke-width: 1;
+    }
+    .tick {
+      fill: var(--ink2);
+      font-size: 11px;
+    }
+    .team {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    svg {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+    }
+    .flow {
+      fill-opacity: 0.55;
+      transition: fill-opacity 0.1s;
+    }
+    .flow.dim {
+      fill: var(--dim);
+      fill-opacity: 0.3;
+    }
+    text {
+      fill: var(--ink);
+      pointer-events: none;
+    }
+    .col {
+      fill: var(--ink2);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    #tip {
+      position: fixed;
+      pointer-events: none;
+      background: var(--ink);
+      color: var(--surface);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+    }
+  </style>
+  <div class="card">
+    <div class="controls">
+      <select id="games"></select>
+      <div id="tabs"></div>
+      <span id="status">Loading…</span><span id="clock"></span
+      ><button id="replay" hidden>▶ Replay</button
+      ><button id="stop" hidden>■ Stop</button>
+    </div>
+    <svg id="chart" viewBox="0 0 860 440"></svg>
+  </div>
+  <div id="tip"></div>
+  <script>
+    const MOCK = {
+      Lakers: [
+        [2, "Doncic", "Reaves"],
+        [3, "Doncic", "James"],
+        [2, "Doncic", "Hachimura"],
+        [2, "Doncic", "Reaves"],
+        [3, "Doncic", "Reaves"],
+        [2, "James", "Doncic"],
+        [3, "James", "Doncic"],
+        [2, "James", "Reaves"],
+        [3, "James", "Doncic"],
+        [2, "James", "Hayes"],
+        [2, "James", "Doncic"],
+        [2, "Reaves", "Doncic"],
+        [3, "Reaves", "Doncic"],
+        [3, "Reaves", "James"],
+        [2, "Reaves", "James"],
+        [3, "Hachimura", "Doncic"],
+        [3, "Hachimura", "James"],
+        [2, "Hachimura", "Reaves"],
+        [2, "Hachimura", "Doncic"],
+        [2, "Ayton", "Doncic"],
+        [2, "Ayton", "James"],
+        [2, "Ayton", "Reaves"],
+        [3, "Knecht", "Reaves"],
+        [3, "Knecht", "Doncic"],
+        [2, "Hayes", "Reaves"],
+        [2, "Hayes", "Doncic"],
+        [2, "Hayes", "James"],
+        [3, "Doncic", "Doncic"],
+        [1, "Doncic", "Doncic"],
+        [2, "Doncic", "Doncic"],
+        [2, "James", "James"],
+        [2, "Reaves", "Reaves"],
+        [1, "Reaves", "Reaves"],
+        [2, "Ayton", "Ayton"],
+        [2, "Knecht", "Knecht"],
+      ],
+      Nuggets: [
+        [2, "Jokic", "Murray"],
+        [3, "Jokic", "Murray"],
+        [2, "Jokic", "Porter Jr."],
+        [2, "Jokic", "Westbrook"],
+        [2, "Jokic", "Murray"],
+        [2, "Murray", "Jokic"],
+        [3, "Murray", "Jokic"],
+        [2, "Murray", "Jokic"],
+        [3, "Murray", "Gordon"],
+        [2, "Murray", "Westbrook"],
+        [2, "Murray", "Jokic"],
+        [3, "Porter Jr.", "Jokic"],
+        [3, "Porter Jr.", "Murray"],
+        [3, "Porter Jr.", "Jokic"],
+        [2, "Porter Jr.", "Westbrook"],
+        [2, "Gordon", "Jokic"],
+        [2, "Gordon", "Murray"],
+        [2, "Gordon", "Jokic"],
+        [2, "Gordon", "Westbrook"],
+        [3, "Braun", "Jokic"],
+        [2, "Braun", "Murray"],
+        [2, "Braun", "Westbrook"],
+        [2, "Westbrook", "Jokic"],
+        [2, "Westbrook", "Murray"],
+        [3, "Jokic", "Jokic"],
+        [2, "Jokic", "Jokic"],
+        [2, "Murray", "Murray"],
+        [3, "Murray", "Murray"],
+        [2, "Braun", "Braun"],
+        [2, "Westbrook", "Westbrook"],
+        [2, "Gordon", "Gordon"],
+      ],
+    };
+    const PAL = [
+      "#257de0",
+      "#f47230",
+      "#00b894",
+      "#f2a600",
+      "#ee7fac",
+      "#6a4ce2",
+      "#ec4647",
+      "#008a17",
+    ];
+    const W = 860,
+      padT = 40,
+      bot = 24,
+      gap = 12,
+      nodeW = 14,
+      lx = 150,
+      rx = W - 150 - nodeW,
+      BIN = 120,
+      HIST = 170,
+      histH = 130;
+    const svg = document.getElementById("chart"),
+      NS = "http://www.w3.org/2000/svg",
+      tip = document.getElementById("tip");
+    const el = (t, a, p = svg, txt) => {
+      const e = document.createElementNS(NS, t);
+      for (const k in a) e.setAttribute(k, a[k]);
+      if (txt != null) e.textContent = txt;
+      p.appendChild(e);
+      return e;
+    };
+    function show(e, html) {
+      tip.innerHTML = html;
+      tip.style.display = "block";
+      tip.style.left = e.clientX + 12 + "px";
+      tip.style.top = e.clientY + 12 + "px";
+    }
+
+    function tally(rows, upTo) {
+      const pts = new Map();
+      for (const [p, s, a, t = 0] of rows)
+        if (t <= upTo) pts.set(a + "|" + s, (pts.get(a + "|" + s) || 0) + p);
+      const links = [...pts].map(([id, now]) => {
+        const [a, s] = id.split("|");
+        return { id, a, s, now };
+      });
+      const side = { L: new Map(), R: new Map() };
+      for (const l of links)
+        for (const [sd, n] of [
+          ["L", l.a],
+          ["R", l.s],
+        ]) {
+          const o = side[sd].get(n) ?? { now: 0, selfNow: 0 };
+          o.now += l.now;
+          if (l.a === l.s) o.selfNow += l.now;
+          side[sd].set(n, o);
+        }
+      return { links, side };
+    }
+    const rankBy = { L: (o) => o.now - o.selfNow, R: (o) => o.now };
+    const order = (map, sd, rank) =>
+      [...map]
+        .sort(
+          ([n1, o1], [n2, o2]) =>
+            rankBy[sd](o2) - rankBy[sd](o1) ||
+            (rank[sd][n1] ?? 0) - (rank[sd][n2] ?? 0)
+        )
+        .map(([n, o]) => ({ n, ...o }));
+
+    const binsOf = (rows, upTo) => {
+      const bins = new Map();
+      for (const [p, s, , t = 0] of rows)
+        if (t <= upTo) {
+          const b = Math.floor(t / BIN),
+            m = bins.get(b) ?? new Map();
+          m.set(s, (m.get(s) || 0) + p);
+          bins.set(b, m);
+        }
+      return bins;
+    };
+    const stack = (m) => [...m.values()].reduce((a, b) => a + b, 0);
+    const metas = new WeakMap();
+    function metaFor(rows) {
+      if (metas.has(rows)) return metas.get(rows);
+      const final = tally(rows, Infinity),
+        rank = { L: {}, R: {} };
+      for (const sd of ["L", "R"])
+        order(final.side[sd], sd, rank).forEach((o, i) => (rank[sd][o.n] = i));
+      const players = [...new Set(rows.flatMap((r) => [r[1], r[2]]))].sort();
+      const total = final.links.reduce((t, l) => t + l.now, 0),
+        tallest = Math.max(final.side.L.size, final.side.R.size);
+      const m = {
+        rank,
+        total,
+        tallest,
+        color: Object.fromEntries(
+          players.map((p, i) => [p, PAL[i % PAL.length]])
+        ),
+        scorers: Object.keys(rank.R).sort((a, b) => rank.R[a] - rank.R[b]),
+        maxBin: Math.max(1, ...[...binsOf(rows, Infinity).values()].map(stack)),
+      };
+      metas.set(rows, m);
+      return m;
+    }
+
+    function geometry(rows, upTo, H) {
+      const m = metaFor(rows),
+        t = tally(rows, upTo),
+        cols = {},
+        nodes = [],
+        k = (H - padT - bot - gap * (m.tallest - 1)) / m.total;
+      for (const sd of ["L", "R"]) {
+        let y = padT;
+        cols[sd] = order(t.side[sd], sd, m.rank).filter((o) => o.now > 0);
+        for (const o of cols[sd]) {
+          Object.assign(o, { side: sd, y, h: o.now * k, cur: y });
+          y += o.h + gap;
+          nodes.push(o);
+        }
+      }
+      const at = (sd, n) => cols[sd].find((o) => o.n === n),
+        idx = (sd, n) => cols[sd].findIndex((o) => o.n === n);
+      const links = t.links
+        .filter((l) => l.now > 0)
+        .map((l) => ({ ...l, h: l.now * k }));
+      for (const l of links
+        .slice()
+        .sort(
+          (p, q) =>
+            idx("R", p.s) - idx("R", q.s) || idx("L", p.a) - idx("L", q.a)
+        )) {
+        const o = at("R", l.s);
+        l.ty = o.cur;
+        o.cur += l.h;
+      }
+      for (const l of links
+        .slice()
+        .sort(
+          (p, q) =>
+            idx("L", p.a) - idx("L", q.a) || idx("R", p.s) - idx("R", q.s)
+        )) {
+        const o = at("L", l.a);
+        l.sy = o.cur;
+        o.cur += l.h;
+      }
+      return { nodes, links, color: m.color };
+    }
+
+    let shown = {};
+    const lerp = (a, b, f) => a + (b - a) * f;
+    function paint(t, f) {
+      const next = {};
+      let moving = false;
+      const ease = (id, target) => {
+        const prev = shown[id] ?? { ...target, h: 0 },
+          cur = {};
+        for (const k in target) {
+          cur[k] =
+            Math.abs(target[k] - prev[k]) < 0.3
+              ? target[k]
+              : lerp(prev[k], target[k], f);
+          if (cur[k] !== target[k]) moving = true;
+        }
+        return (next[id] = cur);
+      };
+      svg.replaceChildren();
+      const versus = t.panels.length > 1;
+      t.panels.forEach(({ name, g, y0 }, pi) => {
+        el(
+          "text",
+          { x: lx - 8, y: y0 + 14, "text-anchor": "end", class: "col" },
+          svg,
+          "Assisted by"
+        );
+        el(
+          "text",
+          { x: rx + nodeW + 8, y: y0 + 14, class: "col" },
+          svg,
+          "Scored by"
+        );
+        if (versus)
+          el(
+            "text",
+            { x: W / 2, y: y0 + 14, "text-anchor": "middle", class: "team" },
+            svg,
+            `${name} · ${g.nodes.filter((n) => n.side === "R").reduce((s, n) => s + n.now, 0)} FG pts`
+          );
+        const drawn = g.links.map((l) => {
+          const { sy, ty, h } = ease(`${pi}:link:${l.id}`, {
+              sy: l.sy,
+              ty: l.ty,
+              h: l.h,
+            }),
+            x0 = lx + nodeW,
+            x1 = rx,
+            xm = (x0 + x1) / 2;
+          return {
+            l,
+            p: el("path", {
+              d: `M${x0},${y0 + sy}C${xm},${y0 + sy} ${xm},${y0 + ty} ${x1},${y0 + ty}L${x1},${y0 + ty + h}C${xm},${y0 + ty + h} ${xm},${y0 + sy + h} ${x0},${y0 + sy + h}Z`,
+              class: "flow",
+              fill: g.color[l.a],
+            }),
+          };
+        });
+        const highlight = (f) =>
+          drawn.forEach(({ l, p }) => p.classList.toggle("dim", f && !f(l)));
+        const clear = () => {
+          tip.style.display = "none";
+          highlight(null);
+        };
+        for (const { l, p } of drawn) {
+          p.addEventListener("mousemove", (e) => {
+            show(
+              e,
+              l.a === l.s
+                ? `${l.s}: <b>${l.now}</b> unassisted pts`
+                : `${l.a} → ${l.s}: <b>${l.now}</b> pts`
+            );
+            highlight((x) => x === l);
+          });
+          p.addEventListener("mouseleave", clear);
+        }
+        for (const d of g.nodes) {
+          const { y, h } = ease(`${pi}:${d.side}:${d.n}`, { y: d.y, h: d.h }),
+            left = d.side === "L",
+            x = left ? lx : rx,
+            tx = left ? x - 8 : x + nodeW + 8;
+          const rect = el("rect", {
+            x,
+            y: y0 + y,
+            width: nodeW,
+            height: h,
+            rx: 3,
+            fill: g.color[d.n],
+          });
+          const label = el(
+            "text",
+            {
+              x: tx,
+              y: y0 + y + h / 2 + 4,
+              "text-anchor": left ? "end" : "start",
+              "font-weight": 500,
+            },
+            svg
+          );
+          el("tspan", {}, label, d.n);
+          el(
+            "tspan",
+            { class: "num", dx: 6 },
+            label,
+            String(left ? d.now - d.selfNow : d.now)
+          );
+          rect.addEventListener("mousemove", (e) => {
+            show(
+              e,
+              left
+                ? `${d.n}: <b>${d.now - d.selfNow}</b> assisted pts`
+                : `${d.n}: <b>${d.now}</b> pts scored`
+            );
+            highlight((l) => l[left ? "a" : "s"] === d.n);
+          });
+          rect.addEventListener("mouseleave", clear);
+        }
+      });
+      if (gameEnd) histogram(t);
+      shown = next;
+      return !moving;
+    }
+
+    function histogram({ panels, upTo, histTop }) {
+      const x0 = lx,
+        x1 = rx + nodeW,
+        nb = Math.ceil(gameEnd / BIN),
+        bw = (x1 - x0) / nb,
+        xAt = (sec) => x0 + (sec / (nb * BIN)) * (x1 - x0),
+        versus = panels.length > 1;
+      const metas2 = panels.map((p) => metaFor(p.rows)),
+        maxBin = Math.max(...metas2.map((m) => m.maxBin));
+      const base = histTop + (versus ? histH / 2 : histH),
+        unit = ((versus ? histH / 2 : histH) * 0.92) / maxBin;
+      let start = 0;
+      for (let n = 1; start < gameEnd; n++) {
+        el("line", {
+          x1: xAt(start),
+          x2: xAt(start),
+          y1: histTop,
+          y2: histTop + histH,
+          class: "grid",
+        });
+        el(
+          "text",
+          { x: xAt(start) + 4, y: histTop + histH + 14, class: "tick" },
+          svg,
+          n <= 4 ? "Q" + n : "OT" + (n - 4)
+        );
+        start += n <= 4 ? 720 : 300;
+      }
+      el("line", { x1: x0, x2: x1, y1: base, y2: base, class: "grid" });
+      el(
+        "text",
+        { x: x0 - 8, y: histTop + 10, "text-anchor": "end", class: "col" },
+        svg,
+        `Pts / ${BIN / 60} min`
+      );
+      panels.forEach(({ name, rows }, i) => {
+        const m = metas2[i],
+          dir = versus && i === 1 ? 1 : -1;
+        if (versus)
+          el(
+            "text",
+            {
+              x: x0 - 8,
+              y: base + (dir < 0 ? -6 : 14),
+              "text-anchor": "end",
+              class: "tick",
+            },
+            svg,
+            name
+          );
+        for (const [b, perPlayer] of binsOf(rows, upTo)) {
+          let cum = 0;
+          for (const player of m.scorers) {
+            const pts = perPlayer.get(player);
+            if (!pts) continue;
+            const r = el("rect", {
+              x: x0 + b * bw + 1,
+              y: dir < 0 ? base - (cum + pts) * unit : base + cum * unit,
+              width: bw - 2,
+              height: pts * unit,
+              fill: m.color[player],
+            });
+            r.addEventListener("mousemove", (e) =>
+              show(
+                e,
+                `${player}: <b>${pts}</b> pts · minutes ${(b * BIN) / 60}–${((b + 1) * BIN) / 60}${versus ? " · " + name : ""}`
+              )
+            );
+            r.addEventListener(
+              "mouseleave",
+              () => (tip.style.display = "none")
+            );
+            cum += pts;
+          }
+        }
+      });
+      if (upTo !== Infinity)
+        el("line", {
+          x1: xAt(upTo),
+          x2: xAt(upTo),
+          y1: histTop,
+          y2: histTop + histH,
+          stroke: "currentColor",
+          "stroke-opacity": 0.5,
+        });
+    }
+
+    const API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
+    const tabs = document.getElementById("tabs"),
+      picker = document.getElementById("games"),
+      status = document.getElementById("status"),
+      clockEl = document.getElementById("clock"),
+      replayBtn = document.getElementById("replay");
+    const CACHE_MS = 30 * 60 * 1000;
+    const cached = (url) => {
+      try {
+        const hit = JSON.parse(localStorage.getItem(url));
+        return hit && Date.now() - hit.t < CACHE_MS ? hit.v : null;
+      } catch {
+        return null;
+      }
+    };
+    const getJSON = async (url) => {
+      const hit = cached(url);
+      if (hit) return hit;
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${r.status} ${url}`);
+      const v = await r.json();
+      try {
+        localStorage.setItem(url, JSON.stringify({ t: Date.now(), v }));
+      } catch {}
+      return v;
+    };
+    const ymd = (d) => d.toLocaleDateString("en-CA").replaceAll("-", "");
+
+    const periodStart = (n) => (n <= 4 ? (n - 1) * 720 : 2880 + (n - 5) * 300),
+      periodLen = (n) => (n <= 4 ? 720 : 300);
+    const clockSecs = (c) => {
+      const [m, sec] = c.split(":");
+      return sec === undefined ? parseFloat(m) : m * 60 + parseFloat(sec);
+    };
+    const elapsed = (p) =>
+      periodStart(p.period.number) +
+      periodLen(p.period.number) -
+      clockSecs(p.clock.displayValue);
+    const clockLabel = (t) => {
+      const over = t >= 2880,
+        n = over ? Math.floor((t - 2880) / 300) + 1 : Math.floor(t / 720) + 1,
+        period = over ? n + 4 : n;
+      const left = Math.floor(
+        (periodLen(period) - (t - periodStart(period))) / 60
+      );
+      return `${over ? "OT" + n : "Q" + n} ${left} min`;
+    };
+
+    function parseGame(data) {
+      const names = {};
+      for (const t of data.boxscore.players)
+        for (const g of t.statistics)
+          for (const a of g.athletes) names[a.athlete.id] = a.athlete.shortName;
+      const teams = {};
+      for (const c of data.header.competitions[0].competitors)
+        teams[c.team.id] = { name: c.team.displayName, rows: [] };
+      for (const p of data.plays) {
+        if (!p.scoringPlay || p.type.text.startsWith("Free Throw")) continue;
+        const [scorer, assister] = p.participants.map(
+          (x) => names[x.athlete.id] ?? x.athlete.id
+        );
+        teams[p.team.id].rows.push([
+          p.scoreValue,
+          scorer,
+          assister ?? scorer,
+          elapsed(p),
+        ]);
+      }
+      const end = Math.max(...data.plays.map(elapsed));
+      return {
+        end,
+        teams: Object.fromEntries(
+          Object.values(teams).map((t) => [t.name, t.rows])
+        ),
+      };
+    }
+
+    let current = [],
+      clock = null,
+      timer = null,
+      gameEnd = 0;
+    let frame = 0;
+    function redraw() {
+      cancelAnimationFrame(frame);
+      const upTo = clock ?? Infinity,
+        bandH = current.length > 1 ? 340 : 440,
+        histTop = current.length * bandH + 10;
+      svg.setAttribute("viewBox", `0 0 ${W} ${histTop + (gameEnd ? HIST : 0)}`);
+      const target = {
+        upTo,
+        histTop,
+        panels: current.map((p, i) => ({
+          ...p,
+          y0: i * bandH,
+          g: geometry(p.rows, upTo, bandH),
+        })),
+      };
+      if (clock === null) return paint(target, 1);
+      const step = () => {
+        if (!paint(target, 0.2)) frame = requestAnimationFrame(step);
+      };
+      step();
+    }
+    const stopBtn = document.getElementById("stop");
+    function resetReplay() {
+      clearInterval(timer);
+      timer = null;
+      clock = null;
+      replayBtn.textContent = "▶ Replay";
+      clockEl.textContent = "";
+      stopBtn.hidden = true;
+    }
+    const tick = () => {
+      clock += 12;
+      if (clock >= gameEnd) {
+        resetReplay();
+        return redraw();
+      }
+      clockEl.textContent = clockLabel(clock);
+      redraw();
+    };
+    function setPlaying(on) {
+      clearInterval(timer);
+      timer = on ? setInterval(tick, 100) : null;
+      replayBtn.textContent = on ? "⏸ Pause" : "▶ Resume";
+    }
+    replayBtn.onclick = () => {
+      if (clock === null) {
+        clock = 0;
+        stopBtn.hidden = false;
+      }
+      setPlaying(!timer);
+      redraw();
+    };
+    stopBtn.onclick = () => {
+      resetReplay();
+      redraw();
+    };
+
+    function showTeams(teams, end = 0) {
+      resetReplay();
+      gameEnd = end;
+      replayBtn.hidden = !end;
+      tabs.replaceChildren();
+      const panels = Object.entries(teams).map(([name, rows]) => ({
+        name,
+        rows,
+      }));
+      const views = [...panels.map((p) => [p.name, [p]]), ["Versus", panels]];
+      for (const [label, view] of views) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => {
+          [...tabs.children].forEach((c) => c.classList.toggle("on", c === b));
+          current = view;
+          shown = {};
+          redraw();
+        };
+        tabs.appendChild(b);
+      }
+      tabs.firstChild.click();
+    }
+
+    async function openGame(id) {
+      status.textContent = "Loading…";
+      try {
+        const { teams, end } = parseGame(
+          await getJSON(`${API}/summary?event=${id}`)
+        );
+        showTeams(teams, end);
+        status.textContent = "";
+      } catch (e) {
+        status.textContent = `Could not load game (${e.message})`;
+      }
+    }
+
+    function useMock(reason) {
+      picker.replaceChildren(new Option("Lakers vs. Nuggets (mock data)"));
+      status.textContent = reason;
+      showTeams(MOCK);
+    }
+
+    (async () => {
+      try {
+        const days = Array.from({ length: 7 }, (_, i) =>
+          ymd(new Date(Date.now() - i * 864e5))
+        );
+        const results = await Promise.allSettled(
+          days.map((day) => getJSON(`${API}/scoreboard?dates=${day}`))
+        );
+        if (results.every((r) => r.status === "rejected"))
+          throw results[0].reason;
+        const events = results
+          .filter((r) => r.status === "fulfilled")
+          .flatMap((r) => r.value.events);
+        const done = events
+          .filter((e) => e.status.type.completed)
+          .sort((a, b) => b.date.localeCompare(a.date));
+        if (!done.length) return useMock("No recent completed games found");
+        for (const e of done)
+          picker.add(new Option(`${e.name} · ${e.date.slice(5, 10)}`, e.id));
+        picker.onchange = () => openGame(picker.value);
+        picker.onchange();
+      } catch (e) {
+        useMock(`ESPN unavailable (${e.message}); showing mock data`);
+      }
+    })();
+  </script>
+</html>
