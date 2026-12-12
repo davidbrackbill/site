@@ -2,22 +2,61 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="color-scheme" content="only light" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Priority queue (binary min-heap)</title>
     <style>
       :root {
-        color-scheme: only light;
+        --bg: #f9f9f9;
+        --surface: #fff;
+        --ink: #191919;
+        --ink2: #666;
+        --dim: #c4c4c4;
+        --parent: #1f6fb5;
+        --parent-fill: #d6ecff;
+        --child: #2d8a4e;
+        --child-fill: #d8f3dc;
+        --out: #b5321f;
+        --out-fill: #ffd9d6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0b0b;
+          --surface: #191919;
+          --ink: #efefef;
+          --ink2: #9c9c9c;
+          --dim: #444;
+          --parent: #6cb4f0;
+          --parent-fill: #14314a;
+          --child: #6fcf8f;
+          --child-fill: #173d26;
+          --out: #f08a78;
+          --out-fill: #4a1d17;
+        }
       }
       body {
-        background: #fff;
+        background: var(--bg);
+        color: var(--ink);
         font:
-          15px/1.5 system-ui,
+          14px system-ui,
           sans-serif;
-        max-width: 720px;
-        margin: 2rem auto;
-        padding: 0 1rem;
-        color: #222;
+        margin: 0;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+      .card {
+        background: var(--surface);
+        padding: 8px 32px 20px;
+        border-radius: 8px;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        height: 52px;
+        margin: 0 0 16px;
+        border-bottom: 1px solid var(--dim);
+        font:
+          600 20px/1.2 system-ui,
+          sans-serif;
       }
       .controls {
         display: flex;
@@ -31,13 +70,21 @@
         align-items: center;
       }
       .key {
-        color: #999;
+        color: var(--ink2);
         font-size: 12px;
       }
-      button,
-      input {
+      button {
         font: inherit;
-        padding: 0.25rem 0.6rem;
+        color: var(--ink);
+        background: none;
+        border: 1px solid var(--ink2);
+        border-radius: 6px;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
       }
       #math {
         min-height: 3em;
@@ -58,6 +105,7 @@
         padding: 0;
         list-style: none;
         counter-reset: step;
+        color: var(--ink2);
       }
       #log li {
         display: flex;
@@ -69,7 +117,7 @@
       }
       #play {
         margin-left: 0.4rem;
-        color: #1f6fb5;
+        color: var(--parent);
         cursor: pointer;
         animation: pulse 1s ease-in-out infinite alternate;
       }
@@ -102,7 +150,7 @@
         font:
           600 13px system-ui,
           sans-serif;
-        color: #666;
+        color: var(--ink2);
         text-align: left;
         padding-bottom: 0.25rem;
         white-space: nowrap;
@@ -110,22 +158,22 @@
       #positions th,
       #positions td {
         padding: 0.1rem 0.5rem;
-        border-bottom: 1px solid #eee;
+        border-bottom: 1px solid var(--dim);
         text-align: right;
       }
       #positions th {
         font-weight: 600;
-        color: #666;
+        color: var(--ink2);
       }
       #positions tr.parent td,
       #positions tr.swap td {
-        background: #d6ecff;
+        background: var(--parent-fill);
       }
       #positions tr.child td {
-        background: #d8f3dc;
+        background: var(--child-fill);
       }
       #positions tr.out td {
-        background: #ffd9d6;
+        background: var(--out-fill);
       }
       .item {
         cursor: pointer;
@@ -134,9 +182,16 @@
         padding: 0.25rem 0;
       }
       .edge {
-        stroke: #bbb;
+        stroke: var(--dim);
         stroke-width: 2;
         transition: opacity 300ms;
+      }
+      .arrow {
+        stroke: var(--child);
+        stroke-width: 2;
+      }
+      .arrowhead {
+        fill: var(--child);
       }
       .item {
         transition:
@@ -145,121 +200,125 @@
       }
       .item circle,
       .item rect {
-        fill: #fff;
-        stroke: #444;
+        fill: var(--surface);
+        stroke: var(--ink2);
         stroke-width: 2;
         transition:
           fill 200ms,
           stroke 200ms;
       }
       .item text {
+        fill: var(--ink);
         text-anchor: middle;
         dominant-baseline: central;
         font-size: 15px;
       }
       .item.parent circle,
       .item.parent rect {
-        fill: #d6ecff;
-        stroke: #1f6fb5;
+        fill: var(--parent-fill);
+        stroke: var(--parent);
       }
       .item.child circle,
       .item.child rect {
-        fill: #d8f3dc;
-        stroke: #2d8a4e;
+        fill: var(--child-fill);
+        stroke: var(--child);
       }
       #math .parent {
-        color: #1f6fb5;
+        color: var(--parent);
         font-weight: 700;
       }
       #math .child {
-        color: #2d8a4e;
+        color: var(--child);
         font-weight: 700;
       }
       .item.swap circle,
       .item.swap rect {
-        fill: #d6ecff;
-        stroke: #1f6fb5;
+        fill: var(--parent-fill);
+        stroke: var(--parent);
       }
       .item.out circle,
       .item.out rect {
-        fill: #ffd9d6;
-        stroke: #b5321f;
+        fill: var(--out-fill);
+        stroke: var(--out);
       }
       .label {
         font-size: 13px;
         font-weight: 600;
-        fill: #666;
+        fill: var(--ink2);
       }
       .index {
         font-size: 11px;
-        fill: #999;
+        fill: var(--ink2);
         text-anchor: middle;
       }
     </style>
   </head>
   <body>
-    <h1>Priority queue as a binary min-heap</h1>
-    <div class="controls">
-      <span class="control"
-        ><span class="key">(space)</span
-        ><button id="random">Insert random</button></span
-      >
-      <span class="control"
-        ><span class="key">(delete)</span
-        ><button id="extract">Extract min</button></span
-      >
-      <span class="control"
-        ><span class="key">(click)</span
-        ><span class="hint">Delete any node</span></span
-      >
+    <div class="card">
+      <h1>Priority queue as a binary min-heap</h1>
+      <div class="controls">
+        <span class="control"
+          ><span class="key">(space)</span
+          ><button id="random">Insert random</button></span
+        >
+        <span class="control"
+          ><span class="key">(delete)</span
+          ><button id="extract">Extract min</button></span
+        >
+        <span class="control"
+          ><span class="key">(click)</span
+          ><span class="hint">Delete any node</span></span
+        >
+      </div>
+      <p class="now">
+        <span id="status">Insert a few values to build the heap.</span
+        ><span id="play" hidden title="Space or Enter for the next step"
+          >▶</span
+        >
+      </p>
+      <ol id="log"></ol>
+      <div class="stage">
+        <svg id="stage" viewBox="0 0 640 400">
+          <text class="label" x="0" y="330">Heap (array view)</text>
+          <defs>
+            <marker
+              id="arrowhead"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto"
+            >
+              <path class="arrowhead" d="M0 0 L10 5 L0 10 z" />
+            </marker>
+          </defs>
+          <g id="edges"></g>
+          <line
+            id="arrow"
+            class="arrow"
+            marker-end="url(#arrowhead)"
+            visibility="hidden"
+          />
+          <g id="slots"></g>
+          <g id="tree"></g>
+          <g id="array"></g>
+        </svg>
+        <table id="positions" hidden>
+          <caption>
+            Position map
+          </caption>
+          <thead>
+            <tr>
+              <th>value</th>
+              <th>index</th>
+            </tr>
+          </thead>
+          <tbody id="position-rows"></tbody>
+        </table>
+      </div>
+      <p id="math"></p>
     </div>
-    <p class="now">
-      <span id="status">Insert a few values to build the heap.</span
-      ><span id="play" hidden title="Space or Enter for the next step">▶</span>
-    </p>
-    <ol id="log"></ol>
-    <div class="stage">
-      <svg id="stage" viewBox="0 0 640 400">
-        <text class="label" x="0" y="330">Heap (array view)</text>
-        <defs>
-          <marker
-            id="arrowhead"
-            viewBox="0 0 10 10"
-            refX="8"
-            refY="5"
-            markerWidth="6"
-            markerHeight="6"
-            orient="auto"
-          >
-            <path d="M0 0 L10 5 L0 10 z" fill="#2d8a4e" />
-          </marker>
-        </defs>
-        <g id="edges"></g>
-        <line
-          id="arrow"
-          stroke="#2d8a4e"
-          stroke-width="2"
-          marker-end="url(#arrowhead)"
-          visibility="hidden"
-        />
-        <g id="slots"></g>
-        <g id="tree"></g>
-        <g id="array"></g>
-      </svg>
-      <table id="positions" hidden>
-        <caption>
-          Position map
-        </caption>
-        <thead>
-          <tr>
-            <th>value</th>
-            <th>index</th>
-          </tr>
-        </thead>
-        <tbody id="position-rows"></tbody>
-      </table>
-    </div>
-    <p id="math"></p>
     <script>
       const SVG_NS = "http://www.w3.org/2000/svg";
       const CAPACITY = 15;
