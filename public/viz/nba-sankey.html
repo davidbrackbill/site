@@ -638,10 +638,7 @@
             "fill-opacity": inWindow(b) ? 1 : 0.2,
           });
           r.addEventListener("mousemove", (e) =>
-            show(
-              e,
-              `${fullOf(rows, player)}: <b>${pts}</b> pts · minutes ${(b * BIN) / 60}–${((b + 1) * BIN) / 60}`
-            )
+            show(e, `${fullOf(rows, player)}: <b>${pts}</b> pts`)
           );
           r.addEventListener("mouseleave", () => (tip.style.display = "none"));
           cum += pts;
@@ -785,12 +782,7 @@
       redraw();
     }
     function updateClock() {
-      clockEl.textContent = [
-        win && `${win.a / 60}–${win.b / 60} min`,
-        clock !== null && clockLabel(clock),
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      clockEl.textContent = clock !== null ? clockLabel(clock) : "";
     }
     function clearWindow() {
       win = null;
