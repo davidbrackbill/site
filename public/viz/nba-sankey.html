@@ -672,7 +672,7 @@
           for (const a of g.athletes) names[a.athlete.id] = a.athlete.shortName;
       const teams = {};
       for (const c of data.header.competitions[0].competitors)
-        teams[c.team.id] = { name: c.team.displayName, rows: [] };
+        teams[c.team.id] = { name: c.team.name, rows: [] };
       for (const p of data.plays) {
         if (!p.scoringPlay) continue;
         const [scorer, assister] = p.participants.map(
