@@ -2,19 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Feed from "../components/Feed.astro";
 import { projectEntries } from "../projects.js";
-
-const snips = [
-  {
-    title: "Priority queue",
-    href: "/viz/pqueue.html",
-    description: "Visualization for a priority queue built on a heap.",
-  },
-  {
-    title: "NBA sankey",
-    href: "/viz/nba-sankey.html",
-    description: "Visualize games from ESPN box scores.",
-  },
-];
+import { snips } from "../snips.js";
 ---
 
 <Base
@@ -26,7 +14,7 @@ const snips = [
     LaunchDarkly.
   </p>
   <Feed heading="Projects" href="/projects" entries={projectEntries} />
-  <Feed id="snips" heading="Snips" entries={snips} />
+  <Feed id="snips" heading="Snips" href="/snips" entries={snips} />
 </Base>
 
 <style is:global>
