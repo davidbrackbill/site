@@ -48,6 +48,8 @@
       }
       button,
       input {
+        box-sizing: border-box;
+        height: 2.2rem;
         font: inherit;
         padding: 0.25rem 0.6rem;
       }
@@ -75,6 +77,10 @@
         display: flex;
         gap: 0.4em;
         counter-increment: step;
+      }
+      #log .substep {
+        display: block;
+        padding-left: 1.5em;
       }
       #log li::before {
         content: counter(step) ".";
@@ -142,11 +148,8 @@
       .item {
         cursor: pointer;
       }
-      .hint {
-        padding: 0.25rem 0;
-      }
-      .busy .hint {
-        color: var(--faint);
+      #key {
+        width: 6em;
       }
       .arrow {
         stroke: var(--child);
@@ -224,16 +227,23 @@
     <h1>Priority queue as a binary min-heap</h1>
     <div class="controls">
       <span class="control"
+        ><span class="key">(key)</span
+        ><input id="key" type="number" min="0" max="99" placeholder="random"
+      /></span>
+      <span class="control"
         ><span class="key">(space)</span
-        ><button id="random">Insert random</button></span
+        ><button id="insert">Insert</button></span
       >
       <span class="control"
         ><span class="key">(delete)</span
+        ><button id="delete">Delete</button></span
+      >
+      <span class="control"
+        ><span class="key">(x)</span
         ><button id="extract">Extract min</button></span
       >
       <span class="control"
-        ><span class="key">(click)</span
-        ><span class="hint">Delete any node</span></span
+        ><span class="key">(u)</span><button id="undo">Undo</button></span
       >
     </div>
     <p class="now">
@@ -358,10 +368,7 @@
         $("position-rows").append(row);
 
         const item = { id, value, treeG, arrG, row };
-        treeG.onclick = arrG.onclick = () => {
-          if (!busy && heap.includes(item))
-            run(`Delete ${value}`, () => deleteAt(item), true);
-        };
+        treeG.onclick = arrG.onclick = () => ($("key").value = value);
         return item;
       }
 
@@ -425,17 +432,41 @@
 
       const status = (msg, math = "") => {
         $("math").innerHTML = math;
+        const [first, ...substeps] = [msg].flat();
         const step = document.createElement("li");
-        step.textContent = msg;
+        const body = document.createElement("span");
+        body.textContent = first;
+        for (const text of substeps) {
+          const line = document.createElement("span");
+          line.className = "substep";
+          line.textContent = text;
+          body.append(line);
+        }
+        step.append(body);
         $("log").append(step);
         $("log").scrollTop = $("log").scrollHeight;
       };
       let nextStep = null;
-      const pause = () =>
-        new Promise((resolve) => {
-          nextStep = resolve;
+      let skipping = 0;
+      let resolved = 0;
+      let generation = 0;
+      const moves = [];
+      function pause() {
+        const gen = generation;
+        if (skipping > 0) {
+          skipping--;
+          resolved++;
+          return Promise.resolve();
+        }
+        return new Promise((resolve) => {
+          nextStep = () => {
+            if (gen !== generation) return;
+            resolved++;
+            resolve();
+          };
           $("play").hidden = false;
         });
+      }
       const advance = () => {
         const resolve = nextStep;
         nextStep = null;
@@ -446,16 +477,19 @@
         if (nextStep) advance();
       });
       document.addEventListener("keydown", (e) => {
-        const isAdvance = e.key === " " || e.key === "Enter";
-        const isDelete = e.key === "Delete" || e.key === "Backspace";
-        if (!isAdvance && !isDelete) return;
+        if (e.target.tagName === "INPUT" && e.key !== "Enter") return;
+        const button = {
+          " ": "insert",
+          Enter: "insert",
+          Delete: "delete",
+          Backspace: "delete",
+          x: "extract",
+          u: "undo",
+        }[e.key];
+        if (!button) return;
         e.preventDefault();
-        if (nextStep) {
-          if (isAdvance) advance();
-        } else {
-          const button = $(isAdvance ? "random" : "extract");
-          if (!button.disabled) button.click();
-        }
+        if (nextStep && button === "insert") advance();
+        else if (!$(button).disabled) $(button).click();
       });
 
       async function swap(i, j, isLastStep = false) {
@@ -471,14 +505,20 @@
           markPair(p, i);
           if (heap[p].value <= heap[i].value) {
             status(
-              `${heap[i].value} is larger than its parent ${heap[p].value}, so it stays.`,
+              [
+                `${heap[i].value} is larger than its parent ${heap[p].value}.`,
+                `It stays.`,
+              ],
               `parent = ⌊(${C(i)} − 1) / 2⌋ = ${P(p)}<br>heap[${C(i)}] ≥ heap[${P(p)}] → stop`
             );
             return;
           }
           showSwapArrow(i, p);
           status(
-            `${heap[i].value} is smaller than its parent ${heap[p].value}, so they swap.`,
+            [
+              `${heap[i].value} is smaller than its parent ${heap[p].value}.`,
+              `Swap them.`,
+            ],
             `parent = ⌊(${C(i)} − 1) / 2⌋ = ${P(p)}<br>heap[${C(i)}] < heap[${P(p)}] → swap`
           );
           await pause();
@@ -500,14 +540,20 @@
           markPair(i, c);
           if (heap[i].value <= heap[c].value) {
             status(
-              `${heap[i].value} is not larger than its smaller child ${heap[c].value}, so it stays.`,
+              [
+                `${heap[i].value} is not larger than its smaller child ${heap[c].value}.`,
+                `It stays.`,
+              ],
               kids + `heap[${C(c)}] ≥ heap[${P(i)}] → stop`
             );
             return;
           }
           showSwapArrow(c, i);
           status(
-            `${heap[i].value} is larger than its smaller child ${heap[c].value}, so they swap.`,
+            [
+              `${heap[i].value} is larger than its smaller child ${heap[c].value}.`,
+              `Swap them.`,
+            ],
             kids + `heap[${C(c)}] < heap[${P(i)}] → swap`
           );
           await pause();
@@ -517,6 +563,10 @@
       }
 
       async function insert(value) {
+        if (heap.some((item) => item.value === value)) {
+          status(`${value} is already in the heap.`);
+          return;
+        }
         const item = makeItem(value);
         heap.push(item);
         const i0 = heap.length - 1;
@@ -545,12 +595,7 @@
           await swap(i, last);
         }
         heap.pop();
-        removed.treeG.style.opacity = removed.arrG.style.opacity = 0;
-        setTimeout(() => {
-          removed.treeG.remove();
-          removed.arrG.remove();
-          removed.row.remove();
-        }, 400);
+        drop(removed);
         layout();
         if (i >= heap.length) return;
 
@@ -561,13 +606,19 @@
           const parentMath = `parent = ⌊(${C(i)} − 1) / 2⌋ = ${P(p)}<br>heap[${C(i)}] ≥ heap[${P(p)}]`;
           if (2 * i + 1 >= heap.length) {
             status(
-              `${heap[i].value} is larger than its parent ${heap[p].value} and has no children, so it stays.`,
+              [
+                `${heap[i].value} is larger than its parent ${heap[p].value} and has no children.`,
+                `It stays.`,
+              ],
               `${parentMath} → stop`
             );
             return;
           }
           status(
-            `${heap[i].value} is larger than its parent ${heap[p].value}, so check its children.`,
+            [
+              `${heap[i].value} is larger than its parent ${heap[p].value}.`,
+              `Check its children.`,
+            ],
             `${parentMath} → sift down`
           );
           await pause();
@@ -590,7 +641,7 @@
         const i = heap.indexOf(item);
         mark("out", i);
         status(
-          `Look up ${item.value} in the position map: it's at index ${i}.`,
+          [`Look up ${item.value} in the position map.`, `It's at index ${i}.`],
           `i = position[${item.value}] = ${i}`
         );
         await pause();
@@ -598,26 +649,109 @@
         mark("none");
       }
 
+      async function deleteValue(value) {
+        const item = heap.find((item) => item.value === value);
+        if (!item) {
+          status(`${value} is not in the heap.`);
+          return;
+        }
+        await deleteAt(item);
+      }
+
+      function drop(item) {
+        item.treeG.style.opacity = item.arrG.style.opacity = 0;
+        setTimeout(() => {
+          if (heap.includes(item)) return;
+          item.treeG.remove();
+          item.arrG.remove();
+          item.row.remove();
+        }, 400);
+      }
+
+      function restore(start) {
+        for (const item of heap) if (!start.includes(item)) drop(item);
+        heap.splice(0, heap.length, ...start);
+        for (const item of heap) {
+          if (!item.treeG.isConnected) {
+            $("tree").append(item.treeG);
+            $("array").append(item.arrG);
+            $("position-rows").append(item.row);
+          }
+          item.treeG.style.opacity = item.arrG.style.opacity = 1;
+        }
+        mark("none");
+        layout();
+      }
+
       function updateButtons() {
-        $("random").disabled = busy || heap.length >= CAPACITY;
-        $("extract").disabled = busy || heap.length === 0;
-        document.body.classList.toggle("busy", busy);
+        $("insert").disabled = busy || heap.length >= CAPACITY;
+        $("delete").disabled = $("extract").disabled =
+          busy || heap.length === 0;
+        $("undo").disabled = !moves.length;
       }
 
-      async function run(title, op, showPositions = false) {
+      async function play(move, skip = 0) {
+        const gen = ++generation;
+        nextStep = null;
+        $("play").hidden = true;
         busy = true;
-        $("positions").hidden = !showPositions;
-        $("status").textContent = title;
+        resolved = 0;
+        skipping = skip;
+        $("positions").hidden = !move.showPositions;
+        $("status").textContent = move.title;
         $("log").replaceChildren();
+        $("math").innerHTML = "";
         updateButtons();
-        await op();
+        await move.op();
+        if (gen !== generation) return;
         busy = false;
+        move.steps = resolved;
         updateButtons();
       }
 
-      $("random").onclick = () => {
-        const value = Math.floor(Math.random() * 100);
+      function run(title, op, showPositions = false) {
+        const move = { title, op, showPositions, start: heap.slice() };
+        moves.push(move);
+        play(move);
+      }
+
+      $("undo").onclick = () => {
+        const move = moves.at(-1);
+        if (!move) return;
+        const target = (busy ? resolved : move.steps) - 1;
+        restore(move.start);
+        if (target >= 0) return play(move, target);
+        generation++;
+        moves.pop();
+        nextStep = null;
+        $("play").hidden = true;
+        busy = false;
+        $("positions").hidden = true;
+        $("status").textContent = `Undid ${move.title}.`;
+        $("log").replaceChildren();
+        $("math").innerHTML = "";
+        updateButtons();
+      };
+
+      const randomValue = () => Math.floor(Math.random() * 100);
+      function typedValue() {
+        const value = $("key").valueAsNumber;
+        $("key").value = "";
+        return Number.isInteger(value) && value >= 0 && value <= 99
+          ? value
+          : null;
+      }
+      $("insert").onclick = () => {
+        let value = typedValue();
+        if (value == null)
+          do value = randomValue();
+          while (heap.some((item) => item.value === value));
         run(`Insert ${value}`, () => insert(value));
+      };
+      $("delete").onclick = () => {
+        const value =
+          typedValue() ?? heap[Math.floor(Math.random() * heap.length)].value;
+        run(`Delete ${value}`, () => deleteValue(value), true);
       };
       $("extract").onclick = () => run("Extract min", extractMin);
       updateButtons();

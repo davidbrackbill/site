@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Red-black tree and 2-3-4 tree are isomorphic</title>
+    <style>
+      :root {
+        --bg: #fff;
+        --ink: #222;
+        --muted: #666;
+        --faint: #999;
+        --rule: #eee;
+        --edge: #bbb;
+        --play: #1f6fb5;
+        --red: #d4252b;
+        --black: #222;
+        --box: #f4f4f6;
+      }
+      body {
+        background: var(--bg);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: var(--ink);
+      }
+      .controls {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        align-items: end;
+      }
+      .control {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .key {
+        color: var(--faint);
+        font-size: 12px;
+      }
+      button,
+      input {
+        box-sizing: border-box;
+        height: 2.2rem;
+        font: inherit;
+        padding: 0.25rem 0.6rem;
+      }
+      .now {
+        min-height: 1.5em;
+        margin: 0.75rem 0 0.25rem;
+        font-weight: 700;
+      }
+      #log {
+        max-height: 10rem;
+        overflow-y: auto;
+        margin: 0 0 0.75rem;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      #log li {
+        display: flex;
+        gap: 0.4em;
+        counter-increment: step;
+      }
+      #log .substep {
+        display: block;
+        padding-left: 1.5em;
+      }
+      #log li::before {
+        content: counter(step) ".";
+      }
+      #play {
+        margin-left: 0.4rem;
+        color: var(--play);
+        cursor: pointer;
+        animation: pulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes pulse {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0.3;
+        }
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      svg text {
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      [data-k] {
+        cursor: pointer;
+      }
+      #key {
+        width: 6em;
+      }
+      #stats {
+        margin-top: 0.75rem;
+        border-collapse: collapse;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+      }
+      #stats th,
+      #stats td {
+        padding: 0.1rem 0.5rem;
+        border-bottom: 1px solid var(--rule);
+        white-space: nowrap;
+      }
+      #stats th {
+        font:
+          600 13px system-ui,
+          sans-serif;
+        color: var(--red);
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Red-black tree and 2-3-4 tree are isomorphic</h1>
+    <div class="controls">
+      <span class="control"
+        ><span class="key">(key)</span
+        ><input id="key" type="number" min="1" max="999" placeholder="random"
+      /></span>
+      <span class="control"
+        ><span class="key">(space)</span
+        ><button id="insert">Insert</button></span
+      >
+      <span class="control"
+        ><span class="key">(f)</span><button id="find">Find</button></span
+      >
+      <span class="control"
+        ><span class="key">(delete)</span
+        ><button id="delete">Delete</button></span
+      >
+      <span class="control"
+        ><span class="key">(v)</span
+        ><button id="view">Switch view</button></span
+      >
+      <span class="control"
+        ><span class="key">(u)</span><button id="undo">Undo</button></span
+      >
+    </div>
+    <p class="now">
+      <span id="status">Insert a few values to build the tree.</span
+      ><span id="play" hidden title="Space or Enter for the next step">▶</span>
+    </p>
+    <ol id="log"></ol>
+    <svg id="stage" viewBox="0 0 640 400"></svg>
+    <table id="stats" hidden></table>
+    <script>
+      const W = 640;
+      const H = 400;
+      const CAPACITY = 31;
+
+      let root = null;
+      let view = 0;
+      let t = 0;
+      let nodes = {};
+      let edges = {};
+      let focus = null;
+      let hover = null;
+      let anim = null;
+      let animEnd = 0;
+      let L = null;
+      let busy = false;
+
+      const $ = (id) => document.getElementById(id);
+      const isRed = (n) => !!n && n.red;
+      const lerp = (a, b, e) => a + (b - a) * e;
+      const reduceMotion = matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+
+      function keys() {
+        const out = [];
+        (function walk(n) {
+          if (n) (walk(n.l), out.push(n.k), walk(n.r));
+        })(root);
+        return out;
+      }
+
+      function rotate(x, dir) {
+        const o = dir === "left" ? "r" : "l";
+        const i = dir === "left" ? "l" : "r";
+        const y = x[o];
+        x[o] = y[i];
+        if (y[i]) y[i].p = x;
+        replace(x, y);
+        y[i] = x;
+        x.p = y;
+      }
+
+      function replace(n, c) {
+        if (!n.p) root = c;
+        else if (n === n.p.l) n.p.l = c;
+        else n.p.r = c;
+        if (c) c.p = n.p;
+      }
+
+      function layout() {
+        const rb = {},
+          bp = {},
+          grp = {},
+          red = {},
+          bnodes = [],
+          links = [];
+        if (!root) return { rb, bp, grp, red, bnodes, links, r: 16 };
+        let rank = 0,
+          hR = 0;
+        (function walk(n, d) {
+          if (!n) return;
+          walk(n.l, d + 1);
+          rb[n.k] = { x: rank++, y: d };
+          hR = Math.max(hR, d + 1);
+          red[n.k] = n.red;
+          if (n.p) links.push([n.p.k, n.k, n.red]);
+          grp[n.k] = n.red && n.p ? n.p.k : n.k;
+          walk(n.r, d + 1);
+        })(root, 0);
+        function bnode(b) {
+          const ks = [],
+            kids = [];
+          for (const side of ["l", "r"]) {
+            const c = b[side];
+            if (c && c.red) {
+              ks.push(c.k);
+              if (c.l) kids.push(bnode(c.l));
+              if (c.r) kids.push(bnode(c.r));
+            } else if (c) kids.push(bnode(c));
+            if (side === "l") ks.push(b.k);
+          }
+          ks.sort((a, b) => a - b);
+          const o = { keys: ks, kids, gid: b.k };
+          bnodes.push(o);
+          return o;
+        }
+        const broot = bnode(root);
+        const KS = 40,
+          GAP = 26;
+        let cursor = 0;
+        (function place(o, d) {
+          o.d = d;
+          if (!o.kids.length) {
+            const w = o.keys.length * KS;
+            o.x = cursor + w / 2;
+            cursor += w + GAP;
+          } else {
+            o.kids.forEach((c) => place(c, d + 1));
+            o.x = (o.kids[0].x + o.kids.at(-1).x) / 2;
+          }
+        })(broot, 0);
+        const hB = Math.max(...bnodes.map((o) => o.d)) + 1;
+        const wB = cursor - GAP,
+          wR = (rank - 1) * KS;
+        const s = Math.min(1, (W - 56) / Math.max(wB, wR, 1));
+        const r = Math.min(18, KS * s * 0.42);
+        const oR = (W - wR * s) / 2,
+          oB = (W - wB * s) / 2;
+        const lhR = Math.min(72, (H - 60) / Math.max(hR - 1, 1));
+        const lhB = Math.min(100, (H - 60) / Math.max(hB - 1, 1));
+        for (const k in rb)
+          rb[k] = { x: oR + rb[k].x * KS * s, y: 30 + rb[k].y * lhR };
+        for (const o of bnodes) {
+          const m = o.keys.length;
+          o.keys.forEach(
+            (k, i) =>
+              (bp[k] = {
+                x: oB + (o.x + (i - (m - 1) / 2) * KS) * s,
+                y: 30 + o.d * lhB,
+              })
+          );
+        }
+        return { rb, bp, grp, red, bnodes, links, r };
+      }
+
+      function targets() {
+        const dim = (k) =>
+          (focus && !focus.includes(+k)) ||
+          (hover != null && L.grp[k] !== hover)
+            ? 0.25
+            : 1;
+        const ns = {},
+          es = {};
+        for (const k in L.rb)
+          ns[k] = {
+            x: lerp(L.rb[k].x, L.bp[k].x, view),
+            y: lerp(L.rb[k].y, L.bp[k].y, view),
+            op: dim(k),
+            red: L.red[k] ? 1 : 0,
+          };
+        for (const [a, b, red] of L.links)
+          es[`${a}-${b}`] = {
+            a,
+            b,
+            op: Math.min(dim(a), dim(b)),
+            red: red ? 1 : 0,
+          };
+        return { ns, es };
+      }
+
+      function go(dur = 700) {
+        L = layout();
+        if (skipping) return cancelAnimationFrame(anim);
+        const to = targets();
+        const now = performance.now();
+        const D = reduceMotion ? 0 : Math.max(dur, animEnd - now);
+        animEnd = now + D;
+        const pair = (from, target) => {
+          const out = {};
+          for (const id of new Set([
+            ...Object.keys(from),
+            ...Object.keys(target),
+          ]))
+            out[id] = [
+              from[id] || { ...target[id], op: 0 },
+              target[id] || { ...from[id], op: 0 },
+            ];
+          return out;
+        };
+        const pn = pair(nodes, to.ns),
+          pe = pair(edges, to.es),
+          t0 = t;
+        const mix = (a, b, q) => {
+          const o = { ...b };
+          for (const p of ["x", "y", "op", "red"])
+            if (p in a) o[p] = lerp(a[p], b[p], q);
+          return o;
+        };
+        cancelAnimationFrame(anim);
+        const start = now;
+        const frame = (time) => {
+          const e = D ? Math.min(1, (time - start) / D) : 1;
+          const q = e < 0.5 ? 4 * e ** 3 : 1 - (-2 * e + 2) ** 3 / 2;
+          t = lerp(t0, view, q);
+          nodes = {};
+          for (const id in pn) nodes[id] = mix(...pn[id], q);
+          edges = {};
+          for (const id in pe) edges[id] = mix(...pe[id], q);
+          if (e === 1) {
+            nodes = to.ns;
+            edges = to.es;
+          }
+          draw();
+          if (e < 1) anim = requestAnimationFrame(frame);
+        };
+        anim = requestAnimationFrame(frame);
+        stats();
+      }
+
+      const blend = (red) =>
+        `color-mix(in srgb, var(--red) ${red * 100}%, var(--black))`;
+
+      function draw() {
+        const r = L.r,
+          pad = r * 0.45;
+        let h = "";
+        if (t > 0) {
+          const box = (o) => {
+            const ps = o.keys.map((k) => nodes[k]);
+            const xs = ps.map((p) => p.x);
+            return {
+              x0: Math.min(...xs) - r - pad,
+              x1: Math.max(...xs) + r + pad,
+              y0: Math.min(...ps.map((p) => p.y)) - r - pad,
+              y1: Math.max(...ps.map((p) => p.y)) + r + pad,
+              xs,
+              op: t * Math.min(...ps.map((p) => p.op)),
+            };
+          };
+          for (const o of L.bnodes) {
+            const b = box(o),
+              m = o.keys.length;
+            o.kids.forEach((c, i) => {
+              const cb = box(c);
+              const px =
+                i === 0
+                  ? b.x0 + pad
+                  : i === m
+                    ? b.x1 - pad
+                    : (b.xs[i - 1] + b.xs[i]) / 2;
+              h += `<line x1="${px}" y1="${b.y1}" x2="${(cb.x0 + cb.x1) / 2}" y2="${cb.y0}" stroke="var(--edge)" stroke-width="2" opacity="${Math.min(b.op, cb.op)}"/>`;
+            });
+            h += `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" rx="${r * 0.8}" fill="var(--box)" stroke="var(--edge)" stroke-width="2" opacity="${b.op}"/>`;
+          }
+        }
+        if (t < 1)
+          for (const e of Object.values(edges)) {
+            const a = nodes[e.a],
+              b = nodes[e.b];
+            if (!a || !b) continue;
+            h += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke:${e.red ? blend(e.red) : "var(--edge)"}" stroke-width="${2 + 2 * e.red}" opacity="${(1 - t) * e.op}"/>`;
+          }
+        const fs = Math.max(10, Math.min(15, r * 0.85));
+        for (const [k, p] of Object.entries(nodes))
+          h += `<g data-k="${k}" opacity="${p.op}"><circle cx="${p.x}" cy="${p.y}" r="${r}" style="fill:${blend(p.red)}"/><text x="${p.x}" y="${p.y}" fill="#fff" font-size="${fs}" font-weight="600">${k}</text></g>`;
+        $("stage").innerHTML = h;
+      }
+
+      function stats() {
+        let height = 0,
+          tooManyKeys = null,
+          redRed = null;
+        const blackCounts = new Set();
+        const groupKeys = (n) =>
+          n ? [n.k, ...[n.l, n.r].filter(isRed).flatMap(groupKeys)] : [];
+        (function walk(n, depth, blacks) {
+          if (!n) return blackCounts.add(blacks);
+          height = Math.max(height, depth);
+          if (n.red && (isRed(n.l) || isRed(n.r)))
+            redRed ??= `${n.k}–${(isRed(n.l) ? n.l : n.r).k}`;
+          if (!n.red || !n.p) {
+            const ks = groupKeys(n);
+            if (ks.length > 3)
+              tooManyKeys ??= `{${ks.sort((a, b) => a - b).join(", ")}}`;
+          }
+          walk(n.l, depth + 1, blacks + !n.red);
+          walk(n.r, depth + 1, blacks + !n.red);
+        })(root, 1, 0);
+        const bh = blackCounts.size === 1 ? [...blackCounts][0] : null;
+        const checks = view
+          ? [
+              ["Every node holds 1–3 keys", !tooManyKeys, tooManyKeys],
+              ["Every leaf at the same depth", bh != null],
+            ]
+          : [
+              ["Root is black", !isRed(root)],
+              ["No red node has a red child", !redRed, redRed],
+              ["Same black count on every path", bh != null],
+              [
+                "Height ≤ 2 × black count",
+                bh == null || height <= 2 * bh,
+                `${height} > ${2 * bh}`,
+              ],
+            ];
+        const broken = checks.filter(([, pass]) => !pass);
+        $("stats").hidden = !broken.length;
+        $("stats").innerHTML = broken
+          .map(
+            ([rule, , detail]) =>
+              `<tr><th>✗ ${rule}</th><td>${detail ?? ""}</td></tr>`
+          )
+          .join("");
+      }
+
+      function show(...ks) {
+        focus = ks.filter((k) => k != null);
+        go(300);
+      }
+
+      const status = (msg, ...substeps) => {
+        const step = document.createElement("li");
+        const body = document.createElement("span");
+        body.textContent = msg;
+        for (const text of substeps) {
+          const line = document.createElement("span");
+          line.className = "substep";
+          line.textContent = text;
+          body.append(line);
+        }
+        step.append(body);
+        $("log").append(step);
+        $("log").scrollTop = $("log").scrollHeight;
+      };
+      let nextStep = null;
+      let skipping = 0;
+      let rewinding = false;
+      let resolved = 0;
+      let generation = 0;
+      const moves = [];
+
+      function pause() {
+        const gen = generation;
+        if (skipping > 0) {
+          skipping--;
+          resolved++;
+          return Promise.resolve();
+        }
+        if (rewinding) {
+          rewinding = false;
+          go();
+        }
+        return new Promise((resolve) => {
+          nextStep = () => {
+            if (gen !== generation) return;
+            resolved++;
+            resolve();
+          };
+          $("play").hidden = false;
+        });
+      }
+      const advance = () => {
+        const resolve = nextStep;
+        nextStep = null;
+        $("play").hidden = true;
+        resolve();
+      };
+      $("play").addEventListener("click", () => {
+        if (nextStep) advance();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" && e.key !== "Enter") return;
+        const button = {
+          " ": "insert",
+          Enter: "insert",
+          f: "find",
+          Delete: "delete",
+          Backspace: "delete",
+          v: "view",
+          u: "undo",
+        }[e.key];
+        if (!button) return;
+        e.preventDefault();
+        if (nextStep && button === "insert") advance();
+        else if (!$(button).disabled) $(button).click();
+      });
+
+      async function insert(k) {
+        if (keys().includes(k)) {
+          status(`${k} is already in the tree.`);
+          return;
+        }
+        let p = null,
+          c = root;
+        while (c) {
+          p = c;
+          c = k < c.k ? c.l : c.r;
+        }
+        const z = { k, red: !!p, l: null, r: null, p };
+        if (!p) root = z;
+        else if (k < p.k) p.l = z;
+        else p.r = z;
+        focus = [k, p?.k];
+        go();
+        if (!p) {
+          status(`${k} is the first key.`, `It becomes the black root.`);
+          return;
+        }
+        status(`Walk the BST and insert ${k} at the end.`);
+
+        let x = z;
+        while (x.p && x.p.red) {
+          await pause();
+          const q = x.p,
+            g = q.p,
+            left = q === g.l,
+            u = left ? g.r : g.l;
+          show(x.k, q.k, g.k, u?.k);
+          if (isRed(u)) {
+            const node = [q.k, g.k, u.k].sort((a, b) => a - b).join(", ");
+            status(
+              `Parent ${q.k} and uncle ${u.k} are both red.`,
+              `Recolor: ${q.k} and ${u.k} turn black, ${g.k} turns red.`
+            );
+            await pause();
+            q.red = u.red = false;
+            g.red = true;
+            x = g;
+            focus = [g.k, g.p?.k];
+            go();
+            continue;
+          }
+          const dir = left ? "right" : "left";
+          const back = left ? "left" : "right";
+          if (left ? x === q.r : x === q.l) {
+            status(
+              `${x.k} and its parent ${q.k} zig-zag.`,
+              `Rotate ${back} at ${q.k} to line them up.`
+            );
+            await pause();
+            rotate(q, back);
+            x = q;
+            go();
+            await pause();
+          }
+          const mid = x.p;
+          status(
+            `${u ? `Uncle ${u.k} is black` : "No uncle"}.`,
+            `Rotate ${dir} at ${g.k}: ${mid.k} turns black, ${g.k} turns red.`
+          );
+          await pause();
+          mid.red = false;
+          g.red = true;
+          rotate(g, dir);
+          go();
+          return;
+        }
+        if (x === z) {
+          status(`Parent ${p.k} is black.`, `Done.`);
+        } else if (x === root) {
+          await pause();
+          show(x.k);
+          status(`Root ${x.k} is red.`, `Paint it black.`);
+          await pause();
+          x.red = false;
+          go();
+        } else {
+          status(`${x.k}'s parent ${x.p.k} is black.`, `Done.`);
+        }
+      }
+
+      async function find(k) {
+        let c = root;
+        if (!c) {
+          status(`The tree is empty, so ${k} is not in it.`);
+          return null;
+        }
+        show(c.k);
+        status(`Start at the root, ${c.k}.`);
+        while (c.k !== k) {
+          await pause();
+          const side = k < c.k ? "left" : "right";
+          const n = k < c.k ? c.l : c.r;
+          const cmp = `${k} ${k < c.k ? "<" : ">"} ${c.k}`;
+          if (!n) {
+            status(
+              `${cmp}, but there is no ${side} child.`,
+              `${k} is not in the tree.`
+            );
+            return null;
+          }
+          show(n.k);
+          status(`${cmp}, so go ${side} to ${n.k}.`);
+          c = n;
+        }
+        await pause();
+        status(`Found ${k}.`);
+        return c;
+      }
+
+      async function remove(k) {
+        const z = await find(k);
+        if (!z) return;
+        let n = z;
+        if (z.l && z.r) {
+          let y = z.r;
+          while (y.l) y = y.l;
+          await pause();
+          show(z.k, y.k);
+          status(
+            `${k} has two children.`,
+            `Swap it with its successor ${y.k}, the smallest key on its right.`
+          );
+          await pause();
+          [z.k, y.k] = [y.k, z.k];
+          n = y;
+          go();
+        }
+        await pause();
+        const child = n.l || n.r;
+        show(n.k, child?.k, n.p?.k);
+        if (n.red) {
+          status(`${k} is a red leaf.`, `Remove it.`);
+          await pause();
+          replace(n, null);
+          go();
+          return;
+        }
+        if (child) {
+          status(
+            `${k} is black with one red child.`,
+            `${child.k} takes its place and turns black.`
+          );
+          await pause();
+          replace(n, child);
+          child.red = false;
+          go();
+          return;
+        }
+        if (n === root) {
+          status(`${k} is the only key.`, `Remove it.`);
+          await pause();
+          root = null;
+          go();
+          return;
+        }
+        status(
+          `${k} is a black leaf.`,
+          `Removing it leaves its path one black short, so fix that first.`
+        );
+
+        let x = n;
+        while (x !== root && !x.red) {
+          await pause();
+          const p = x.p,
+            left = x === p.l;
+          const toward = left ? "left" : "right",
+            away = left ? "right" : "left";
+          let s = left ? p.r : p.l;
+          let near = left ? s.l : s.r,
+            far = left ? s.r : s.l;
+          show(x.k, p.k, s.k, near?.k, far?.k);
+          if (s.red) {
+            status(
+              `Sibling ${s.k} is red.`,
+              `Rotate ${toward} at ${p.k}: ${s.k} turns black, ${p.k} turns red.`
+            );
+            await pause();
+            s.red = false;
+            p.red = true;
+            rotate(p, toward);
+            go();
+            continue;
+          }
+          if (!isRed(near) && !isRed(far)) {
+            if (p.red) {
+              status(
+                `Sibling ${s.k} has no red children and parent ${p.k} is red.`,
+                `${s.k} turns red, ${p.k} turns black. Done.`
+              );
+              await pause();
+              s.red = true;
+              p.red = false;
+              go();
+              break;
+            }
+            status(
+              `Sibling ${s.k} has no red children.`,
+              `It turns red, and the shortage moves up to ${p.k}.`
+            );
+            await pause();
+            s.red = true;
+            x = p;
+            show(x.k);
+            continue;
+          }
+          if (!isRed(far)) {
+            status(
+              `Sibling ${s.k}'s near child ${near.k} is red, its far child black.`,
+              `Rotate ${away} at ${s.k}: ${near.k} turns black, ${s.k} turns red.`
+            );
+            await pause();
+            near.red = false;
+            s.red = true;
+            rotate(s, away);
+            go();
+            await pause();
+            s = left ? p.r : p.l;
+            far = left ? s.r : s.l;
+          }
+          show(x.k, p.k, s.k, far.k);
+          status(
+            `Sibling ${s.k}'s far child ${far.k} is red.`,
+            `Rotate ${toward} at ${p.k}: ${s.k} takes ${p.k}'s color, ${p.k} and ${far.k} turn black. Done.`
+          );
+          await pause();
+          s.red = p.red;
+          p.red = far.red = false;
+          rotate(p, toward);
+          go();
+          break;
+        }
+        await pause();
+        show(k);
+        status(`The path is balanced again.`, `Remove ${k}.`);
+        await pause();
+        replace(n, null);
+        go();
+      }
+
+      function updateButtons() {
+        const n = keys().length;
+        $("insert").disabled = busy || n >= CAPACITY;
+        $("find").disabled = $("delete").disabled = busy || n === 0;
+        $("undo").disabled = !moves.length;
+      }
+
+      function clone(n, p = null) {
+        if (!n) return null;
+        const c = { k: n.k, red: n.red, p };
+        c.l = clone(n.l, c);
+        c.r = clone(n.r, c);
+        return c;
+      }
+
+      async function play(move, skip = 0) {
+        const gen = ++generation;
+        nextStep = null;
+        $("play").hidden = true;
+        busy = true;
+        focus = null;
+        resolved = 0;
+        skipping = skip;
+        rewinding = skip > 0;
+        $("status").textContent = move.title;
+        $("log").replaceChildren();
+        updateButtons();
+        await move.op();
+        if (gen !== generation) return;
+        busy = false;
+        move.steps = resolved;
+        focus = null;
+        go(300);
+        updateButtons();
+      }
+
+      function run(title, op) {
+        const move = { title, op, start: clone(root) };
+        moves.push(move);
+        play(move);
+      }
+
+      $("undo").onclick = () => {
+        const move = moves.at(-1);
+        if (!move) return;
+        const target = (busy ? resolved : move.steps) - 1;
+        root = clone(move.start);
+        if (target >= 0) return play(move, target);
+        generation++;
+        moves.pop();
+        nextStep = null;
+        $("play").hidden = true;
+        busy = false;
+        focus = null;
+        $("status").textContent = `Undid ${move.title}.`;
+        $("log").replaceChildren();
+        go();
+        updateButtons();
+      };
+
+      const pick = (list) => list[Math.floor(Math.random() * list.length)];
+      const randomKey = () => 1 + Math.floor(Math.random() * 99);
+      function typedKey() {
+        const k = $("key").valueAsNumber;
+        $("key").value = "";
+        return Number.isInteger(k) && k >= 1 && k <= 999 ? k : null;
+      }
+      $("insert").onclick = () => {
+        const have = keys();
+        let k = typedKey();
+        if (k == null)
+          do k = randomKey();
+          while (have.includes(k));
+        run(`Insert ${k}`, () => insert(k));
+      };
+      $("find").onclick = () => {
+        const k =
+          typedKey() ?? (Math.random() < 0.75 ? pick(keys()) : randomKey());
+        run(`Find ${k}`, () => find(k));
+      };
+      $("delete").onclick = () => {
+        const k = typedKey() ?? pick(keys());
+        run(`Delete ${k}`, () => remove(k));
+      };
+      $("view").onclick = () => {
+        view = 1 - view;
+        go(900);
+      };
+      $("stage").addEventListener("click", (e) => {
+        const g = e.target.closest("[data-k]");
+        if (g) $("key").value = g.dataset.k;
+      });
+      $("stage").addEventListener("mouseover", (e) => {
+        const g = e.target.closest("[data-k]");
+        const v = g ? L.grp[g.dataset.k] : null;
+        if (v !== hover) {
+          hover = v;
+          go(300);
+        }
+      });
+      $("stage").addEventListener("mouseleave", () => {
+        hover = null;
+        go(300);
+      });
+      go(0);
+      updateButtons();
+    </script>
+  </body>
+</html>

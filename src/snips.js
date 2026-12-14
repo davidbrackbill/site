@@ -8,6 +8,12 @@ export const snips = [
     path: "public/viz/pqueue.html",
   },
   {
+    title: "Red-black tree",
+    href: "/viz/rbt.html",
+    description: "Visualization for a red-black tree as a 2-3-4 tree.",
+    path: "public/viz/rbt.html",
+  },
+  {
     title: "NBA sankey",
     href: "/viz/nba-sankey.html",
     description: "Visualize games from ESPN box scores.",

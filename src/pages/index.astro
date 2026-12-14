@@ -14,7 +14,14 @@ import { snipEntries } from "../snips.js";
     LaunchDarkly.
   </p>
   <Feed heading="Projects" href="/projects" entries={projectEntries} />
-  <Feed id="snips" heading="Snips" href="/snips" entries={snipEntries} />
+  <Feed
+    id="snips"
+    heading="Snips"
+    href="/snips"
+    entries={["/viz/nba-sankey.html", "/viz/pqueue.html"].map((href) =>
+      snipEntries.find((snip) => snip.href === href)
+    )}
+  />
 </Base>
 
 <style is:global>
