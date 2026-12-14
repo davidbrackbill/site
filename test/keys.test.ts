@@ -289,3 +289,20 @@ describe("search", () => {
     expect(panToward({ x: 900, y: 100 }, box)).toEqual({ dx: -600, dy: 50 });
   });
 });
+
+describe("multiline labels", () => {
+  test("a node keeps the break through undo and redo", () => {
+    const editor = new Editor({ code: TREE });
+    editor.dispatch({ type: "renameNode", id: "A", label: "First<br/>Second" }, "canvas");
+    editor.undo();
+    expect(editor.code).toBe(TREE);
+    editor.redo();
+    expect(editor.result.flowchart!.nodeById.get("A")?.label).toBe("First<br/>Second");
+  });
+  test("a sequence message stays on one source line", () => {
+    const editor = new Editor({ code: PRESETS.sequence });
+    const eventId = editor.result.sequence!.events[0]!.entityId;
+    editor.dispatch({ type: "seq.setEventText", eventId, text: "First<br/>Second" }, "canvas");
+    expect(editor.result.sequence!.events[0]!.stmt.text.trim()).toBe("First<br/>Second");
+  });
+});

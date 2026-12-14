@@ -1,13 +1,7 @@
+import { toggleDirection } from "../src/diagrams.ts";
 import { describe, expect, test } from "bun:test";
 import { MermaidWysiwygEditor } from "@visimer/core";
-import {
-  codeFromHash,
-  DEFAULT_SPLIT,
-  encodeCode,
-  nameFromHash,
-  splitFromHash,
-  toHash,
-} from "../src/hash.ts";
+import { codeFromHash, encodeCode, nameFromHash, toHash } from "../src/hash.ts";
 import { PRESET_KEYS, PRESETS, TYPE_LABELS } from "../src/samples.ts";
 
 describe("share links", () => {
@@ -31,20 +25,10 @@ describe("share links", () => {
     expect(nameFromHash(hash)).toBe("");
   });
 
-  test("the divider position travels beside the source", () => {
-    const hash = toHash("flowchart TD", "a.mmd", 62.5);
-    expect(splitFromHash(hash)).toBe(62.5);
+  test("older links with a divider still load", () => {
+    const hash = toHash("flowchart TD", "a.mmd") + "&split=62.5";
     expect(nameFromHash(hash)).toBe("a.mmd");
     expect(codeFromHash(hash)).toBe("flowchart TD");
-  });
-
-  test.each([
-    ["#code=a", DEFAULT_SPLIT],
-    ["#split=wide", DEFAULT_SPLIT],
-    ["#split=2", 15],
-    ["#split=99", 85],
-  ])("%j puts the divider at %d", (hash, split) => {
-    expect(splitFromHash(hash)).toBe(split);
   });
 
   test.each(["", "#other", "#code=a"])("%j carries no source", (hash) => {
@@ -62,5 +46,28 @@ describe("samples", () => {
     for (const key of PRESET_KEYS) {
       expect(html).toContain(`data-sample="${key}">${TYPE_LABELS[key]}</button>`);
     }
+  });
+});
+
+describe("flowchart direction", () => {
+  test("the sample starts top down", () => {
+    expect(new MermaidWysiwygEditor({ code: PRESETS.flowchart }).result.flowchart?.direction).toBe(
+      "TD",
+    );
+  });
+  test.each(["graph", "flowchart"])("%s keeps its contents and supports undo", (keyword) => {
+    const code = `${keyword} TD\n A[TD] --> B[LR]`;
+    const editor = new MermaidWysiwygEditor({ code });
+    toggleDirection(editor);
+    expect(editor.code).toBe(code.replace(" TD", " LR"));
+    toggleDirection(editor);
+    expect(editor.code).toBe(code);
+    editor.undo();
+    expect(editor.result.flowchart?.direction).toBe("LR");
+  });
+  test("sequence messages stay in their original top-to-bottom order", () => {
+    const editor = new MermaidWysiwygEditor({ code: PRESETS.sequence });
+    toggleDirection(editor);
+    expect(editor.code).toBe(PRESETS.sequence);
   });
 });

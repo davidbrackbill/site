@@ -15,21 +15,9 @@ export function decodeCode(encoded: string): string | null {
   }
 }
 
-export const DEFAULT_SPLIT = 44;
-
-export function clampSplit(split: number): number {
-  return Math.round(Math.min(Math.max(split, 15), 85) * 10) / 10;
-}
-
-export function toHash(code: string, name: string, split = DEFAULT_SPLIT): string {
+export function toHash(code: string, name: string): string {
   const named = name ? `&name=${encodeURIComponent(name)}` : "";
-  const sized = split === DEFAULT_SPLIT ? "" : `&split=${split}`;
-  return `#code=${encodeCode(code)}${named}${sized}`;
-}
-
-export function splitFromHash(hash: string): number {
-  const split = Number.parseFloat(new URLSearchParams(hash.slice(1)).get("split") ?? "");
-  return Number.isNaN(split) ? DEFAULT_SPLIT : clampSplit(split);
+  return `#code=${encodeCode(code)}${named}`;
 }
 
 export function nameFromHash(hash: string): string {

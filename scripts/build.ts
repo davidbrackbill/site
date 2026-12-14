@@ -1,3 +1,5 @@
+import { editorThemeCss } from "../src/theme.ts";
+
 const FIRST_RENDER = /\/(mermaid\.core|flowDiagram-\w+|dagre-[A-Z0-9]+)\.mjs$/;
 
 const { metafile } = await Bun.build({
@@ -17,12 +19,14 @@ for (const name of needed)
   for (const { path, kind } of outputs[name]!.imports)
     if (kind === "import-statement") needed.add(path);
 
-const page = Bun.file("dist-web/index.html");
-const html = await page.text();
+const page = "dist-web/index.html";
+const html = await Bun.file(page).text();
+const stylesheet = html.match(/<link rel="stylesheet"[^>]*href="\.\/([^"]+\.css)"[^>]*>/);
+if (!stylesheet) throw new Error("Missing bundled stylesheet");
+const css = await Bun.file(`dist-web/${stylesheet[1]}`).text();
+const style = `<style>${css}${editorThemeCss()}</style>`;
 const links = [...needed]
   .filter((name) => !html.includes(name))
   .map((name) => `<link rel="modulepreload" crossorigin href="${name}">`);
-await page.write(html.replace("</head>", `${links.join("")}</head>`));
-console.log(`built dist-web, preloading ${links.length} chunks`);
-
-export {};
+const styled = html.replace(stylesheet[0], () => style);
+await Bun.write(page, styled.replace("</head>", `${links.join("")}</head>`));

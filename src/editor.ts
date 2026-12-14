@@ -1,6 +1,3 @@
-import { Prec } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
-import { MermaidCodeMirror } from "@visimer/codemirror";
 import { MermaidCanvasView } from "@visimer/dom";
 import type { MermaidConfig } from "mermaid";
 import { diagramOf, renamed } from "./diagrams.ts";
@@ -71,7 +68,6 @@ function insert({ edit, caret }: Press, view: MermaidCanvasView) {
 }
 
 export function mountEditor(
-  code: HTMLElement,
   canvas: HTMLElement,
   searchBar: HTMLElement,
   value: string,
@@ -98,18 +94,6 @@ export function mountEditor(
     accentColor: "var(--demo-action)",
     mermaidConfig: themeConfig(skin),
   });
-
-  const leave = () => {
-    const entity = editor.entityAt(pane.view.state.selection.main.head);
-    if (entity) editor.setSelection([entity], "code");
-    canvas.focus({ preventScroll: true });
-    return true;
-  };
-  const pane = new MermaidCodeMirror(code, editor, [
-    EditorView.lineWrapping,
-    Prec.high(keymap.of([{ key: "Escape", run: leave }])),
-    EditorView.contentAttributes.of({ "aria-label": "Mermaid source" }),
-  ]);
 
   const keys = createKeymap(editor, () => locate(canvas));
   const menu = createMenu(canvas);
@@ -150,10 +134,21 @@ export function mountEditor(
     if (key === "r" && reversed) editor.setSelection([reversed.id], "canvas");
   }
 
+  function prepareOverlayLabel(target: EventTarget | null) {
+    if (!(target instanceof HTMLElement) || !target.matches(".mw-inplace-editor")) return;
+    const text = target.innerText.trimEnd().replace(/\r?\n/g, "<br/>");
+    if (target.textContent !== text) target.textContent = text;
+  }
+
   function onCanvasKey(e: KeyboardEvent) {
     if (e.isComposing) return;
     const target = e.target as HTMLElement;
     if (target.isContentEditable) {
+      if (e.key === "Enter" && e.shiftKey) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (e.key === "Enter") prepareOverlayLabel(target);
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -200,6 +195,16 @@ export function mountEditor(
   canvas.addEventListener("keydown", onCanvasKey, true);
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
+  canvas.addEventListener(
+    "focus",
+    ({ target }) => {
+      if (target instanceof HTMLElement && target.matches(".mw-inplace-editor")) {
+        target.textContent = target.textContent.replace(/<br\s*\/?>/gi, "\n");
+      }
+    },
+    options,
+  );
+  canvas.addEventListener("blur", ({ target }) => prepareOverlayLabel(target), options);
   const ignoreHover = (ignore: boolean) => () => canvas.toggleAttribute("data-keyboard", ignore);
   addEventListener("keydown", ignoreHover(true), options);
   addEventListener("pointermove", ignoreHover(false), options);
@@ -214,7 +219,6 @@ export function mountEditor(
       canvas.removeEventListener("keydown", onCanvasKey, true);
       listeners.abort();
       search.destroy();
-      pane.destroy();
       view.destroy();
     },
   };

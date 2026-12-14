@@ -165,3 +165,10 @@ export function renamed(before: Diagram | null, after: Diagram | null, id: strin
   const fresh = after.nodes.filter((n) => !had.has(n.id));
   return fresh.length === 1 ? fresh[0]!.id : undefined;
 }
+
+export function toggleDirection(editor: MermaidWysiwygEditor) {
+  const graph = editor.result.flowchart;
+  if (!graph) return;
+  const horizontal = graph.direction === "LR" || graph.direction === "RL";
+  editor.dispatch({ type: "setDirection", direction: horizontal ? "TD" : "LR" }, "canvas");
+}

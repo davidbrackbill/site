@@ -1,5 +1,6 @@
+import { toggleDirection } from "./diagrams.ts";
 import { mountEditor } from "./editor.ts";
-import { clampSplit, codeFromHash, nameFromHash, splitFromHash, toHash } from "./hash.ts";
+import { codeFromHash, nameFromHash, toHash } from "./hash.ts";
 import { type PresetKey, PRESETS, TYPE_LABELS } from "./samples.ts";
 import { editorThemeCss, type Skin } from "./theme.ts";
 
@@ -13,14 +14,17 @@ export function mountPlayground(root: HTMLElement) {
   const { signal } = listeners;
 
   const palette = document.createElement("style");
-  palette.textContent = editorThemeCss();
-  document.head.append(palette);
+  if (import.meta.hot) {
+    palette.textContent = editorThemeCss();
+    document.head.append(palette);
+  }
 
   const skin: Skin = "dark";
   root.dataset.skin = skin;
+  const canvas = find("#canvas");
+  const focusCanvas = () => canvas.focus({ preventScroll: true });
   const mounted = mountEditor(
-    find("#source"),
-    find("#canvas"),
+    canvas,
     find("#search"),
     codeFromHash(location.hash) ?? PRESETS.flowchart,
     skin,
@@ -33,32 +37,50 @@ export function mountPlayground(root: HTMLElement) {
   help.textContent = "?";
   help.title = "Keybindings";
   help.setAttribute("popovertarget", "keys");
-  find(".mw-zoom-controls").append(help);
+  const controls = find(".mw-zoom-controls");
+  controls.prepend(find<HTMLTemplateElement>("#canvas-controls").content.cloneNode(true));
+  controls.append(help);
+  for (const type of ["pointerdown", "click", "wheel"]) {
+    controls.addEventListener(type, (event) => event.stopPropagation(), { signal });
+  }
+
   find("#keys").addEventListener(
     "toggle",
     (e) => {
       const idle = [help, document.body].includes(document.activeElement as HTMLElement);
-      if ((e as ToggleEvent).newState === "closed" && idle) find("#canvas").focus();
+      if ((e as ToggleEvent).newState === "closed" && idle) focusCanvas();
     },
     { signal },
   );
 
-  const showType = () => {
+  const direction = find<HTMLButtonElement>("#direction");
+  direction.addEventListener(
+    "click",
+    () => {
+      toggleDirection(editor);
+      focusCanvas();
+    },
+    { signal },
+  );
+  const syncDiagram = () => {
+    const graph = editor.result.flowchart;
+    direction.hidden = !graph;
+    if (graph) {
+      const current = graph.direction ?? "TD";
+      const horizontal = current === "LR" || current === "RL";
+      direction.title = horizontal ? "Switch to top-down layout" : "Switch to left-to-right layout";
+      direction.setAttribute("aria-label", direction.title);
+    }
     const type = editor.result.typeInfo?.id as PresetKey;
+    find("#mermaid-preview").textContent = editor.code;
     find("#graph-type").textContent = TYPE_LABELS[type] ?? "Graphs";
   };
-  editor.on("change", showType);
-  showType();
+  editor.on("change", syncDiagram);
+  syncDiagram();
 
   const name = find<HTMLInputElement>("#name");
   name.value = nameFromHash(location.hash);
-  let split = 0;
-  const showSplit = (next: number) => {
-    split = next;
-    root.style.setProperty("--pg-split", `${split}%`);
-  };
-  showSplit(splitFromHash(location.hash));
-  const writeUrl = () => history.replaceState(null, "", toHash(editor.code, name.value, split));
+  const writeUrl = () => history.replaceState(null, "", toHash(editor.code, name.value));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const queueUrl = () => {
     clearTimeout(timer);
@@ -69,7 +91,7 @@ export function mountPlayground(root: HTMLElement) {
   name.addEventListener(
     "keydown",
     (e) => {
-      if (e.key === "Enter" || e.key === "Escape") find("#canvas").focus();
+      if (e.key === "Enter" || e.key === "Escape") focusCanvas();
     },
     { signal },
   );
@@ -79,28 +101,7 @@ export function mountPlayground(root: HTMLElement) {
       const incoming = codeFromHash(location.hash);
       if (incoming === null) return;
       name.value = nameFromHash(location.hash);
-      showSplit(splitFromHash(location.hash));
       editor.setCode(incoming, "api");
-    },
-    { signal },
-  );
-
-  const divider = find("#divider");
-  divider.addEventListener(
-    "pointerdown",
-    (e) => {
-      e.preventDefault();
-      divider.setPointerCapture(e.pointerId);
-    },
-    { signal },
-  );
-  divider.addEventListener(
-    "pointermove",
-    (e) => {
-      if (!divider.hasPointerCapture(e.pointerId)) return;
-      const grid = divider.parentElement!.getBoundingClientRect();
-      showSplit(clampSplit(((e.clientX - grid.left) / grid.width) * 100));
-      queueUrl();
     },
     { signal },
   );
@@ -110,7 +111,13 @@ export function mountPlayground(root: HTMLElement) {
     button.addEventListener(
       "click",
       async () => {
-        await navigator.clipboard.writeText(text());
+        const value = text();
+        try {
+          await navigator.clipboard.writeText(value);
+        } catch {
+          showCopyFallback(selector === "#copy" ? "Copy Mermaid" : "Copy link", value);
+          return;
+        }
         button.toggleAttribute("data-copied", true);
         setTimeout(() => button.removeAttribute("data-copied"), COPIED_DELAY);
       },
@@ -129,6 +136,77 @@ export function mountPlayground(root: HTMLElement) {
     menu.hidden = !open;
     samples.setAttribute("aria-expanded", String(open));
   };
+  const restoreFocus = () => {
+    if (signal.aborted || !document.hasFocus() || !menu.hidden) return;
+    if (document.activeElement === document.body) focusCanvas();
+  };
+  window.addEventListener("focus", restoreFocus, { signal });
+  root.addEventListener("focusout", () => queueMicrotask(restoreFocus), { signal });
+  root.addEventListener(
+    "click",
+    (event) => {
+      const button = (event.target as Element).closest("button");
+      requestAnimationFrame(() => {
+        if (signal.aborted || !menu.hidden || !document.hasFocus()) return;
+        if (button && button !== help && document.activeElement === button) focusCanvas();
+        else restoreFocus();
+      });
+    },
+    { capture: true, signal },
+  );
+
+  const dialog = find<HTMLDialogElement>("#transfer");
+  const input = find<HTMLTextAreaElement>("#mermaid-text");
+  function showCopyFallback(title: string, value: string) {
+    showMenu(false);
+    find("#transfer-title").textContent = title;
+    input.value = value;
+    dialog.showModal();
+    input.select();
+  }
+  dialog.addEventListener(
+    "close",
+    () => {
+      input.value = "";
+      focusCanvas();
+    },
+    { signal },
+  );
+  const paste = find<HTMLButtonElement>("#paste");
+  const notice = find("#paste-notice");
+  let hideNotice: ReturnType<typeof setTimeout> | undefined;
+  function notify(message: string) {
+    clearTimeout(hideNotice);
+    notice.textContent = message;
+    hideNotice = setTimeout(() => {
+      notice.textContent = "";
+    }, 3000);
+  }
+  paste.addEventListener(
+    "click",
+    async () => {
+      paste.disabled = true;
+      notice.textContent = "";
+      try {
+        const code = await navigator.clipboard.readText();
+        const { default: mermaid } = await import("mermaid");
+        const valid = code.trim() && (await mermaid.parse(code, { suppressErrors: true }));
+        if (signal.aborted) return;
+        if (!valid) {
+          notify("Clipboard doesn’t contain valid Mermaid");
+          return;
+        }
+        editor.setCode(code, "api");
+        restoreFocus();
+      } catch {
+        notify("Couldn’t paste Mermaid. Check clipboard access.");
+      } finally {
+        paste.disabled = false;
+      }
+    },
+    { signal },
+  );
+
   samples.addEventListener("click", () => showMenu(Boolean(menu.hidden)), { signal });
   menu.addEventListener(
     "click",
@@ -137,7 +215,7 @@ export function mountPlayground(root: HTMLElement) {
       if (!key) return;
       editor.setCode(PRESETS[key], "api");
       showMenu(false);
-      samples.focus();
+      focusCanvas();
     },
     { signal },
   );
@@ -153,7 +231,7 @@ export function mountPlayground(root: HTMLElement) {
     (e) => {
       if (e.key !== "Escape" || menu.hidden) return;
       showMenu(false);
-      samples.focus();
+      focusCanvas();
     },
     { signal },
   );
@@ -161,6 +239,7 @@ export function mountPlayground(root: HTMLElement) {
   return {
     destroy() {
       clearTimeout(timer);
+      clearTimeout(hideNotice);
       listeners.abort();
       mounted.destroy();
       palette.remove();
