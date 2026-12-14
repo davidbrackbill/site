@@ -284,20 +284,17 @@
           ["L", l.a],
           ["R", l.s],
         ]) {
-          const o = side[sd].get(n) ?? { now: 0, selfNow: 0 };
+          const o = side[sd].get(n) ?? { now: 0 };
           o.now += l.now;
-          if (l.a === l.s) o.selfNow += l.now;
           side[sd].set(n, o);
         }
       return { links, side };
     }
-    const rankBy = { L: (o) => o.now - o.selfNow, R: (o) => o.now };
     const order = (map, sd, rank) =>
       [...map]
         .sort(
           ([n1, o1], [n2, o2]) =>
-            rankBy[sd](o2) - rankBy[sd](o1) ||
-            (rank[sd][n1] ?? 0) - (rank[sd][n2] ?? 0)
+            o2.now - o1.now || (rank[sd][n1] ?? 0) - (rank[sd][n2] ?? 0)
         )
         .map(([n, o]) => ({ n, ...o }));
 
@@ -436,9 +433,9 @@
         E(
           "text",
           { x: lx - 8, y: 24, "text-anchor": "end", class: "col" },
-          "Assisted by"
+          "Generated"
         );
-        E("text", { x: rx + nodeW + 8, y: 24, class: "col" }, "Scored by");
+        E("text", { x: rx + nodeW + 8, y: 24, class: "col" }, "Scored");
         const drawn = g.links.map((l) => {
           const { sy, ty, h } = ease(`${pi}:link:${l.id}`, {
               sy: l.sy,
@@ -495,17 +492,12 @@
             "font-weight": 500,
           });
           el("tspan", {}, label, d.n);
-          el(
-            "tspan",
-            { class: "num", dx: 6 },
-            label,
-            String(left ? d.now - d.selfNow : d.now)
-          );
+          el("tspan", { class: "num", dx: 6 }, label, String(d.now));
           rect.addEventListener("mousemove", (e) => {
             show(
               e,
               left
-                ? `${fullOf(rows, d.n)}: <b>${d.now - d.selfNow}</b> assisted pts`
+                ? `${fullOf(rows, d.n)}: <b>${d.now}</b> pts generated`
                 : `${fullOf(rows, d.n)}: <b>${d.now}</b> pts scored`
             );
             highlight((l) => l[left ? "a" : "s"] === d.n);
