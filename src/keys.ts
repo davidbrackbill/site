@@ -1,94 +1,132 @@
-import { MermaidWysiwygEditor } from "@visimer/core";
-import { diagramOf, type Place } from "./diagrams.ts";
+import type { Editor } from "./document.ts";
+import type { Diagram, Place } from "./diagrams.ts";
+import { hintsFor } from "./hints.ts";
 import { type Motion, nearest, type Target } from "./spatial.ts";
 
 export interface Press {
   edit?: string;
   caret?: "start" | "end";
+  zoom?: "in" | "out" | "fit";
 }
 
 const PLACES: Record<string, Place> = {
-  n: "alone",
   o: "child",
+  O: "alone",
   A: "child",
-  O: "sibling",
+  s: "sibling",
   I: "before",
 };
 
 const isMotion = (key: string): key is Motion => ["h", "j", "k", "l"].includes(key);
 
-export function createKeymap(editor: MermaidWysiwygEditor, locate: () => Target[]) {
-  let source: string | undefined;
+function step(diagram: Diagram, locate: () => Target[], from: string | undefined, key: string) {
+  if (key === "g") return diagram.nodes[0]?.id;
+  if (key === "G") return diagram.nodes.at(-1)?.id;
+  if (!from) return diagram.root;
+  if (isMotion(key)) return nearest(locate(), from, key);
+  const node = diagram.nodeById.get(from);
+  if (node) return diagram.nodes[node.index + (key === "w" ? 1 : -1)]?.id;
+  const link = diagram.linkById.get(from);
+  if (link) return key === "w" ? link.target : link.source;
+  return key === "w" ? diagram.nodes[0]?.id : undefined;
+}
 
-  function add(place: Place, selected: string | undefined): Press {
-    const scratch = new MermaidWysiwygEditor({ code: editor.code });
-    const created = diagramOf(scratch.result)!.add(scratch, place, selected);
-    if (!created) return {};
-    editor.setCode(scratch.code, "canvas");
-    editor.setSelection([created], "canvas");
-    return { edit: created };
+export function createKeymap(editor: Editor, locate: () => Target[]) {
+  let visual = false;
+  let waitingForG = false;
+
+  function reset() {
+    visual = false;
+    waitingForG = false;
+  }
+
+  editor.on("change", reset);
+
+  function select(ids: string[]): Press {
+    editor.setSelection(ids, "canvas");
+    return {};
+  }
+
+  function jump(id: string, from: readonly string[] = editor.selection) {
+    waitingForG = false;
+    if (!visual) return select([id]);
+    const index = from.indexOf(id);
+    return select(index < 0 ? [...from, id] : from.slice(0, index + 1));
   }
 
   function press(key: string): Press | null {
-    const diagram = diagramOf(editor.result);
+    const { diagram } = editor;
     if (!diagram) return null;
-    const isNode = (id: string) => diagram.nodes.some((n) => n.id === id);
-    if (source && !isNode(source)) source = undefined;
+    const path = editor.selection;
+    const selected = path.at(-1);
+    const secondG = waitingForG;
+    waitingForG = false;
 
     if (key === "u" || key === "ctrl+r") {
+      reset();
       if (key === "u") editor.undo();
       else editor.redo();
       return {};
     }
-    if (key === "Escape") {
-      source = undefined;
+    if (key === "Escape" || (visual && key === "v")) {
+      reset();
+      return select(selected ? [selected] : []);
+    }
+    if (key === "v" || key === "*") {
+      const ids =
+        key === "*" ? [...diagram.nodes, ...diagram.links].map((item) => item.id) : [...path];
+      if (!ids.length && diagram.root) ids.push(diagram.root);
+      visual = ids.length > 0;
+      return select(ids);
+    }
+    if (visual && key === "o") return select(path.toReversed());
+
+    if (key === "g" && !secondG) {
+      waitingForG = true;
       return {};
     }
-
-    const [selected, ...others] = editor.selection;
-    if (others.length) return null;
-    const node = selected && isNode(selected) ? selected : undefined;
-
-    if (isMotion(key)) {
-      const next = selected ? nearest(locate(), selected, key) : diagram.root;
-      if (next) editor.setSelection([next], "canvas");
-      return {};
+    if (secondG && key !== "g") return {};
+    if (key === "z") return { zoom: "fit" };
+    if (key === "+" || key === "-") return { zoom: key === "+" ? "in" : "out" };
+    if (isMotion(key) || ["g", "G", "w", "b"].includes(key)) {
+      const next = step(diagram, locate, selected, key);
+      return next ? jump(next) : {};
     }
 
-    if (key === "Enter") {
-      if (source && node) {
-        if (node !== source) editor.dispatch(diagram.connect(source, node));
-        source = undefined;
-        editor.setSelection([node], "canvas");
+    if ((key === "x" || key === "d") && selected) {
+      const back = diagram.back(selected);
+      reset();
+      editor.deleteEntities(path, "canvas");
+      return select(back && !path.includes(back) ? [back] : []);
+    }
+    if (key === "c") {
+      if (!selected || !diagram.nodeById.has(selected)) return {};
+      const source = path.find((id) => diagram.nodeById.has(id));
+      if (source && source !== selected) {
+        editor.dispatch(diagram.connect(source, selected));
+        reset();
+        return select([selected]);
       }
+      visual = true;
       return {};
     }
+    if (visual || path.length > 1) return null;
 
     const place = PLACES[key];
-    if (place) return add(place, selected);
+    if (place) return { edit: editor.add(place, selected) };
 
-    if (!selected || (!node && !diagram.links.some((l) => l.id === selected))) return null;
-    if (key === "i") return { edit: selected, caret: "start" };
-    if (key === "a") return { edit: selected, caret: "end" };
-
-    if (key === "d") {
-      const back = diagram.back(selected);
-      editor.deleteEntities([selected], "canvas");
-      if (back) editor.setSelection([back], "canvas");
-      return {};
-    }
-
-    if (key === "c" && node) {
-      source = node;
-      return {};
-    }
-    return null;
+    if (!selected || (key !== "i" && key !== "a")) return null;
+    if (!diagram.nodeById.has(selected) && !diagram.linkById.has(selected)) return null;
+    return { edit: selected, caret: key === "i" ? "start" : "end" };
   }
 
   return {
     press,
-    get source() {
-      return source;
+    reset,
+    jump,
+    hints: (searched = false) => hintsFor(editor, visual, waitingForG, searched),
+    get visual() {
+      return visual;
     },
   };
 }

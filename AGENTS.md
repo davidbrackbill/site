@@ -5,22 +5,29 @@ doesn't.
 
 ## Layout
 
-- `src/keys.ts`: what each key does to a `@visimer/core` editor.
-- `src/diagrams.ts`: each diagram type as nodes and links, and what adding or
-  connecting means in it.
-- `src/spatial.ts`: where `hjkl` goes, given drawn positions.
-- `src/search.ts` and `src/find.ts`: what `/` matches, and its search box, which
-  pans by writing the view's private pan fields.
-- `src/menu.ts` and `src/popover.ts`: the letters for `v`, which clicks the
-  view's own popover buttons and finds them by title.
-- `src/document.ts`: the `@visimer/core` editor with its delete fixed: 1.2.0
-  throws on overlapping edits when the source has no final newline.
-- `src/playground.ts`: the page chrome: samples, theme, share and the `#code=`
-  URL, which is where the source and name are saved.
-- `src/hash.ts`, `src/samples.ts`, `src/theme.ts`, `src/vimmer.css` and the
-  header logo follow Visimer's website playground; see `src/visimer.LICENSE`.
-- `src/editor.ts`: the canvas and source pane. The canvas is `@visimer/dom`'s
-  `MermaidCanvasView`, and the source pane is `@visimer/codemirror`.
+- `src/keys.ts` handles Vim commands.
+- `src/diagrams.ts` maps flowcharts and sequences to nodes and links.
+- `src/document.ts` keeps one diagram per revision and groups compound edits
+  into one undo step. Visimer Core 1.2.0 needs a trailing newline during
+  deletion to avoid overlapping edits.
+  Visimer writes a participant's type after its alias; Mermaid reads it before.
+  `code` keeps Visimer's order and `source` gives Mermaid's.
+- `src/editor.ts` connects keyboard and pointer events to the canvas.
+- `src/canvas.ts` is the only file that touches Visimer's private viewport. It
+  measures rendered entities for `src/spatial.ts` to choose motion targets.
+- `src/search.ts` matches text and `src/search-box.ts` runs the search box.
+- `src/actions.ts` picks letters for Visimer's node and link actions and runs
+  them after Space. Visimer's own floating palette never shows.
+- `src/hints.ts` lists the keys that work in the current state and
+  `src/which-key.ts` draws them and presses the one you click. Add a hint when
+  adding a key to `src/keys.ts`.
+- `src/transfer.ts` runs the paste and copy dialog.
+- `src/playground.ts` manages controls, sharing and the URL fragment.
+  The copy button previews Mermaid source.
+- `src/vimmer.css` defines the colours. `src/theme.ts` passes them to Mermaid
+  when the page loads, so reload after changing one.
+- The theme, samples, share format and logo derive from Visimer's playground.
+  See `src/visimer.LICENSE`.
 - `bun run web` serves the editor with Bun's dev server and hot reload.
 - Visimer is a published dependency, not a fork.
 
@@ -46,3 +53,5 @@ doesn't.
   commits.
 - The view redraws after a debounce, so a new node's label editor opens on the
   next `render` event.
+- WebKit can collect `document.fonts` along with its listeners. `editor.ts` holds
+  a reference until teardown so the canvas redraws when Inter loads.

@@ -1,12 +1,15 @@
-import { MermaidCanvasView } from "@visimer/dom";
 import type { MermaidConfig } from "mermaid";
-import { diagramOf, renamed } from "./diagrams.ts";
-import { Editor } from "./document.ts";
-import { createSearch } from "./find.ts";
+import { arrange, createActions } from "./actions.ts";
+import { Canvas, ENTITY } from "./canvas.ts";
+import { Editor, toMermaid } from "./document.ts";
+import { listen, take } from "./dom.ts";
+import { SEARCHING, TYPING } from "./hints.ts";
 import { createKeymap, type Press } from "./keys.ts";
-import { createMenu } from "./popover.ts";
-import type { Target } from "./spatial.ts";
-import { type Skin, themeConfig } from "./theme.ts";
+import { createSearch } from "./search-box.ts";
+import { themeConfig } from "./theme.ts";
+import { createWhichKey } from "./which-key.ts";
+
+const ZOOM_STEP = 1.25;
 
 function lazyMermaid() {
   let config: MermaidConfig;
@@ -17,106 +20,78 @@ function lazyMermaid() {
   };
   return {
     initialize: (next: MermaidConfig) => void (config = next),
-    render: async (id: string, code: string) => (await load()).render(id, code),
-    parse: async (code: string) => (await load()).parse(code),
+    render: async (id: string, code: string) => (await load()).render(id, toMermaid(code)),
+    parse: async (code: string) => (await load()).parse(toMermaid(code)),
   };
-}
-
-function center(element: Element) {
-  if (element instanceof SVGPathElement) {
-    const middle = element.getPointAtLength(element.getTotalLength() / 2);
-    return middle.matrixTransform(element.getScreenCTM()!);
-  }
-  const box = element.getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-const ENTITY = /^(node|edge|participant|event):/;
-
-function above(a: Element, b: Element) {
-  const first = a.getBoundingClientRect();
-  const second = b.getBoundingClientRect();
-  return (first.top - second.top || first.height - second.height) < 0;
-}
-
-function locate(canvas: Element): Target[] {
-  const found = new Map<string, Element>();
-  for (const element of canvas.querySelectorAll("[data-mw-entity]")) {
-    const id = element.getAttribute("data-mw-entity")!;
-    if (!ENTITY.test(id)) continue;
-    const kept = found.get(id);
-    const better =
-      !kept ||
-      element instanceof SVGPathElement ||
-      (id.startsWith("participant:") && above(element, kept));
-    if (better) found.set(id, element);
-  }
-  return [...found].map(([id, element]) => {
-    const { x, y } = center(element);
-    return { id, x, y };
-  });
-}
-
-function insert({ edit, caret }: Press, view: MermaidCanvasView) {
-  view.editEntityLabel(edit!);
-  const field = document.activeElement as HTMLElement | null;
-  if (!caret || !field?.isContentEditable) return;
-  const selection = getSelection()!;
-  selection.selectAllChildren(field);
-  if (caret === "start") selection.collapseToStart();
-  else selection.collapseToEnd();
 }
 
 export function mountEditor(
   canvas: HTMLElement,
   searchBar: HTMLElement,
+  keyPanel: HTMLElement,
   value: string,
-  skin: Skin,
+  signal: AbortSignal,
 ) {
   const editor = new Editor({ code: value });
-  let diagram = diagramOf(editor.result);
-  let held: string | undefined;
   let selectRoot = true;
-  editor.on("selectionChange", ({ entityIds }) => (held = entityIds[0]));
-  editor.on("change", ({ origin, result }) => {
-    const next = diagramOf(result);
-    const moved = held && renamed(diagram, next, held);
-    diagram = next;
-    if (moved) editor.setSelection([moved], "canvas");
+  editor.on("change", ({ origin }) => {
     if (origin === "api") selectRoot = true;
   });
-  const view = new MermaidCanvasView({
+  const view = new Canvas({
     editor,
     container: canvas,
     mermaid: lazyMermaid(),
     panZoom: true,
     debounceMs: 80,
-    accentColor: "var(--demo-action)",
-    mermaidConfig: themeConfig(skin),
+    accentColor: "var(--base0b)",
+    mermaidConfig: themeConfig(getComputedStyle(canvas)),
   });
 
-  const keys = createKeymap(editor, () => locate(canvas));
-  const menu = createMenu(canvas);
-  const search = createSearch(searchBar, canvas, editor, view, () => locate(canvas));
+  const keys = createKeymap(editor, () => view.targets());
+  const actions = createActions(() => {
+    const [id, ...others] = editor.selection;
+    if (!id || others.length) return [];
+    const onClick = () => void keys.press("d");
+    const found = view.actions(id).map((a) => (a.title === "Delete" ? { ...a, onClick } : a));
+    return editor.diagram ? arrange(found) : found;
+  });
+  editor.on("selectionChange", actions.reset);
+  editor.on("change", actions.reset);
+  const search = createSearch(searchBar, view, editor, keys.jump, signal);
+  function currentHints() {
+    if (!searchBar.hidden) return SEARCHING;
+    if (document.activeElement?.matches("[contenteditable]")) return TYPING;
+    const palette = keys.visual ? undefined : actions.palette();
+    const choosing = actions.active;
+    return actions.hints() ?? { ...keys.hints(search.active), palette, choosing };
+  }
+  const updateHints = createWhichKey(keyPanel, canvas, currentHints, signal);
   let pending: Press | undefined;
   let typed = "";
 
-  function markSource() {
-    for (const g of canvas.querySelectorAll("[data-mw-entity]"))
-      g.classList.toggle("mw-connect-source", g.getAttribute("data-mw-entity") === keys.source);
+  function markSelection() {
+    if (keys.visual) canvas.dataset.mode = "VISUAL · " + editor.selection.length;
+    else delete canvas.dataset.mode;
+    updateHints();
+    const cursor = keys.visual ? editor.selection.at(-1) : undefined;
+    for (const g of canvas.querySelectorAll("[data-mw-entity]")) {
+      const id = g.getAttribute("data-mw-entity");
+      g.classList.toggle("mw-visual-cursor", id === cursor);
+    }
   }
 
+  editor.on("selectionChange", markSelection);
   view.on("render", ({ ok }) => {
     if (ok && selectRoot) {
       selectRoot = false;
-      const root = diagram?.root;
+      const root = editor.diagram?.root;
       if (root) editor.setSelection([root], "canvas");
     }
-    markSource();
+    markSelection();
     const press = pending;
     pending = undefined;
     if (ok && press) {
-      insert(press, view);
+      view.editLabel(press);
       if (typed) document.execCommand("insertText", false, typed);
     }
     typed = "";
@@ -126,11 +101,10 @@ export function mountEditor(
     if (editor.code !== before) void view.render();
   }
 
-  function chooseFromMenu(key: string) {
-    const index = diagram?.links.findIndex((l) => l.id === editor.selection[0]) ?? -1;
-    if (key === "x") keys.press("d");
-    else menu.press(key);
-    const reversed = !editor.selection.length && diagram?.links[index];
+  function act(key: string) {
+    const index = editor.diagram?.links.findIndex((l) => l.id === editor.selection[0]) ?? -1;
+    actions.press(key);
+    const reversed = !editor.selection.length && editor.diagram?.links[index];
     if (key === "r" && reversed) editor.setSelection([reversed.id], "canvas");
   }
 
@@ -140,86 +114,99 @@ export function mountEditor(
     if (target.textContent !== text) target.textContent = text;
   }
 
+  function onLabelKey(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      take(e);
+      view.focus();
+    } else if (e.key === "Enter" && e.shiftKey) {
+      e.stopImmediatePropagation();
+    } else if (e.key === "Enter") {
+      prepareOverlayLabel(e.target);
+      setTimeout(() => view.focus());
+    }
+  }
+
   function onCanvasKey(e: KeyboardEvent) {
     if (e.isComposing) return;
     const target = e.target as HTMLElement;
-    if (target.isContentEditable) {
-      if (e.key === "Enter" && e.shiftKey) {
-        e.stopImmediatePropagation();
-        return;
-      }
-      if (e.key === "Enter") prepareOverlayLabel(target);
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        canvas.focus({ preventScroll: true });
-      }
-      if (e.key === "Enter") setTimeout(() => canvas.focus({ preventScroll: true }));
-      return;
-    }
+    if (target.isContentEditable) return onLabelKey(e);
     if (target.closest("button, input, select, textarea")) return;
     const redo = e.ctrlKey && e.key === "r";
     if (e.metaKey || e.altKey || (e.ctrlKey && !redo)) return;
     if (pending) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      take(e);
       if (e.key.length === 1 && !e.ctrlKey) typed += e.key;
       return;
     }
     if (e.key === "Tab" || e.key === "Shift") return;
-    const inMenu = menu.active;
-    if (inMenu || (e.key === "v" && menu.open())) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+    const acting = actions.active;
+    if (acting || (e.key === " " && !keys.visual && actions.open())) {
+      take(e);
       const before = editor.code;
-      if (inMenu) chooseFromMenu(e.key);
+      if (acting) act(e.key);
       redraw(before);
       return;
     }
-    if (e.key === "/" && diagram) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      search.open();
+    if (["/", "n", "N"].includes(e.key) && editor.diagram) {
+      take(e);
+      if (e.key === "/") search.open();
+      else search.repeat(e.key === "N");
       return;
     }
     const before = editor.code;
     const press = keys.press(redo ? "ctrl+r" : e.key);
     if (!press) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    markSource();
-    if (press.edit && editor.code === before) insert(press, view);
+    take(e);
+    markSelection();
+    if (press.zoom === "fit") view.fitView();
+    else if (press.zoom) view.zoomBy(press.zoom === "in" ? ZOOM_STEP : 1 / ZOOM_STEP);
+    if (press.edit && editor.code === before) view.editLabel(press);
     else pending = press.edit ? press : undefined;
     redraw(before);
   }
-  canvas.addEventListener("keydown", onCanvasKey, true);
-  const listeners = new AbortController();
-  const options = { capture: true, signal: listeners.signal };
-  canvas.addEventListener(
-    "focus",
-    ({ target }) => {
-      if (target instanceof HTMLElement && target.matches(".mw-inplace-editor")) {
-        target.textContent = target.textContent.replace(/<br\s*\/?>/gi, "\n");
-      }
-    },
-    options,
-  );
-  canvas.addEventListener("blur", ({ target }) => prepareOverlayLabel(target), options);
+  const on = listen(signal, true);
+  on(canvas, "keydown", onCanvasKey);
+  on(canvas, "click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const id = event.target.closest("[data-mw-entity]")?.getAttribute("data-mw-entity");
+    if (!id || !ENTITY.test(id) || !keys.visual) return;
+    take(event);
+    keys.jump(id);
+    view.focus();
+  });
+  on(canvas, "pointerdown", (event) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-mw-entity], button, [contenteditable]")
+    )
+      return;
+    keys.reset();
+    markSelection();
+  });
+  on(canvas, "focus", ({ target }) => {
+    if (target instanceof HTMLElement && target.matches(".mw-inplace-editor")) {
+      target.textContent = target.textContent.replace(/<br\s*\/?>/gi, "\n");
+    }
+  });
+  on(canvas, "blur", ({ target }) => prepareOverlayLabel(target));
   const ignoreHover = (ignore: boolean) => () => canvas.toggleAttribute("data-keyboard", ignore);
-  addEventListener("keydown", ignoreHover(true), options);
-  addEventListener("pointermove", ignoreHover(false), options);
-  addEventListener("pointerdown", ignoreHover(false), options);
-  document.fonts.addEventListener("loadingdone", () => view.setMermaidConfig({}), options);
-  canvas.focus({ preventScroll: true });
+  on(window, "keydown", ignoreHover(true));
+  on(window, "pointermove", ignoreHover(false));
+  on(window, "pointerdown", ignoreHover(false));
+  const { fonts } = document;
+  function onFontsLoaded(event: FontFaceSetLoadEvent) {
+    if (event.fontfaces.some((face) => face.family === "Inter")) view.setMermaidConfig({});
+  }
+  fonts.addEventListener("loadingdone", onFontsLoaded);
+  view.focus();
 
-  return {
-    editor,
-    setSkin: (next: Skin) => view.setMermaidConfig(themeConfig(next)),
-    destroy() {
-      canvas.removeEventListener("keydown", onCanvasKey, true);
-      listeners.abort();
-      search.destroy();
+  signal.addEventListener(
+    "abort",
+    () => {
+      fonts.removeEventListener("loadingdone", onFontsLoaded);
       view.destroy();
     },
-  };
+    { once: true },
+  );
+  return { editor, view };
 }

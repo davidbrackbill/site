@@ -16,84 +16,66 @@
     <link rel="stylesheet" href="./vimmer.css" />
   </head>
   <body>
-    <div id="app" class="visimer-site visimer-editor visimer-playground" data-skin="dark">
-      <header class="pg-toolbar">
-        <div class="pg-title">
+    <div id="app">
+      <header>
+        <a
+          class="logo"
+          href="https://visimer.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Visimer (opens in a new tab)"
+          aria-label="Visimer (opens in a new tab)"
+        >
+          <svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true">
+            <path d="M10 32h10" stroke="var(--base0b)" stroke-width="5" />
+            <circle cx="7.5" cy="32" r="5" fill="var(--base0b)" />
+            <rect
+              x="20"
+              y="13"
+              width="39.5"
+              height="38"
+              rx="8"
+              stroke="var(--base0b)"
+              stroke-width="5"
+            />
+            <path
+              d="m28 28 5.7 8.5 5.7-8.5m9.6-3v14"
+              stroke="currentColor"
+              stroke-width="4.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </a>
+        <h1>
           <a
-            class="pg-logo"
-            href="https://visimer.com"
+            href="https://github.com/davidbrackbill/vimmer"
             target="_blank"
             rel="noopener noreferrer"
-            title="Visimer (opens in a new tab)"
-            aria-label="Visimer (opens in a new tab)"
+            title="vimmer on GitHub (opens in a new tab)"
           >
-            <svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true">
-              <path d="M10 32h10" stroke="var(--visimer-mark)" stroke-width="5" />
-              <circle cx="7.5" cy="32" r="5" fill="var(--visimer-mark)" />
-              <rect
-                x="20"
-                y="13"
-                width="39.5"
-                height="38"
-                rx="8"
-                stroke="var(--visimer-mark)"
-                stroke-width="5"
-              />
-              <path
-                d="m28 28 5.7 8.5 5.7-8.5m9.6-3v14"
-                stroke="currentColor"
-                stroke-width="4.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            vimmer
           </a>
-          <h1 class="pg-brand">
-            <a
-              href="https://github.com/davidbrackbill/vimmer"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="vimmer on GitHub (opens in a new tab)"
-            >
-              vimmer
-            </a>
-          </h1>
-          <input
-            class="pg-name"
-            id="name"
-            aria-label="Diagram name"
-            placeholder="Built on top of visimer with love.mmd"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </div>
-        <div class="pg-controls">
-          <div class="pg-samples">
-            <button
-              type="button"
-              class="demo-control"
-              id="samples"
-              aria-expanded="false"
-              aria-controls="samples-menu"
-            >
-              <span id="graph-type">Graphs</span> ▾
-            </button>
-            <div
-              id="samples-menu"
-              role="group"
-              aria-label="Graphs"
-              class="visimer-playground-menu"
-              hidden
-            >
-              <button type="button" class="demo-control" data-sample="flowchart">Flowchart</button>
-              <button type="button" class="demo-control" data-sample="sequence">Sequence</button>
-            </div>
-          </div>
-          <button type="button" class="pg-share-btn demo-control demo-control-primary" id="share">
-            <span class="pg-idle">↗ Share</span><span class="pg-done">Link copied</span>
-          </button>
-        </div>
+        </h1>
       </header>
+      <div class="toolbar">
+        <button type="button" class="control primary" id="share">
+          <span class="idle">↗ Share</span><span class="done">Link copied</span>
+        </button>
+        <button
+          type="button"
+          class="control primary"
+          id="samples"
+          aria-label="Choose a sample diagram"
+          popovertarget="samples-menu"
+        >
+          ▾
+        </button>
+        <div id="samples-menu" role="group" aria-label="Sample diagrams" popover>
+          <button type="button" class="control" data-sample="flowchart">Flowchart</button>
+          <button type="button" class="control" data-sample="sequence">Sequence</button>
+        </div>
+      </div>
       <template id="canvas-controls">
         <button
           type="button"
@@ -103,7 +85,7 @@
           aria-describedby="mermaid-preview"
         >
           <svg
-            class="pg-idle"
+            class="idle"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -113,16 +95,10 @@
             <rect x="8" y="8" width="13" height="13" rx="2" />
             <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1" />
           </svg>
-          <span class="pg-done" aria-label="Copied">✓</span>
+          <span class="done" aria-label="Copied">✓</span>
         </button>
         <pre id="mermaid-preview" role="tooltip" dir="ltr"></pre>
-        <button
-          type="button"
-          class="mw-zoom-btn"
-          id="paste"
-          aria-label="Paste Mermaid"
-          title="Paste Mermaid"
-        >
+        <button type="button" class="mw-zoom-btn" id="paste" aria-label="Paste Mermaid">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -136,8 +112,7 @@
             />
           </svg>
         </button>
-        <span id="paste-notice" role="status"></span>
-        <button type="button" class="mw-zoom-btn" id="direction" hidden>
+        <button type="button" class="mw-zoom-btn" id="direction" aria-label="Switch orientation">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -151,55 +126,34 @@
             <path d="m17 7-3 7-4-4Z" fill="currentColor" stroke="none" />
           </svg>
         </button>
+        <button
+          type="button"
+          class="mw-zoom-btn"
+          id="toggle-keys"
+          aria-pressed="false"
+          aria-label="Keybindings"
+          aria-keyshortcuts="?"
+        >
+          ?
+        </button>
       </template>
       <dialog id="transfer" aria-labelledby="transfer-title">
         <form method="dialog">
           <label id="transfer-title" for="mermaid-text">Copy Mermaid</label>
           <textarea id="mermaid-text" rows="10" spellcheck="false" autofocus readonly></textarea>
+          <div id="paste-notice" role="alert"></div>
           <div class="transfer-actions">
-            <button class="demo-control">Done</button>
+            <button type="submit" class="control" id="dismiss-transfer">Done</button>
+            <button type="submit" class="control primary" id="import" hidden>Load diagram</button>
           </div>
         </form>
       </dialog>
-      <main class="pg-grid">
-        <section class="pg-pane">
-          <div class="pg-preview">
-            <div class="site-demo-canvas" id="canvas" aria-label="Diagram"></div>
-            <div class="pg-keys" id="keys" popover aria-label="Keybindings">
-              <dl>
-                <dt>h j k l</dt>
-                <dd>move between nodes and links</dd>
-                <dt>n</dt>
-                <dd>new node</dd>
-                <dt>A o</dt>
-                <dd>add a child</dd>
-                <dt>O</dt>
-                <dd>add a sibling</dd>
-                <dt>I</dt>
-                <dd>insert a node before</dd>
-                <dt>i a</dt>
-                <dd>edit label from start or end</dd>
-                <dt>Shift+Enter</dt>
-                <dd>new line in a label</dd>
-                <dt>c, then Enter</dt>
-                <dd>connect to another node</dd>
-                <dt>v</dt>
-                <dd>actions for the selection</dd>
-                <dt>d</dt>
-                <dd>delete</dd>
-                <dt>/</dt>
-                <dd>search</dd>
-                <dt>u, ctrl+r</dt>
-                <dd>undo, redo</dd>
-                <dt>Esc</dt>
-                <dd>back to normal mode</dd>
-              </dl>
-            </div>
-            <label class="pg-search" id="search" hidden>
-              /<input aria-label="Search diagram" autocomplete="off" spellcheck="false" />
-            </label>
-          </div>
-        </section>
+      <main>
+        <div id="canvas" aria-label="Diagram"></div>
+        <aside id="keys" aria-label="Keybindings" hidden></aside>
+        <label id="search" hidden>
+          /<input aria-label="Search diagram" autocomplete="off" spellcheck="false" />
+        </label>
       </main>
     </div>
     <script type="module" src="./main.ts"></script>
