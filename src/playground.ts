@@ -1,4 +1,4 @@
-import { mountAscii } from "./ascii/panel.ts";
+import { asciiText, mountAscii } from "./ascii/preview.ts";
 import { toggleDirection } from "./diagrams.ts";
 import { isTyping, listen, take } from "./dom.ts";
 import { mountEditor } from "./editor.ts";
@@ -131,6 +131,7 @@ export function mountPlayground(root: HTMLElement) {
     });
   }
   copies("#copy", "Copy Mermaid", () => editor.source);
+  copies("#copy-ascii", "Copy ASCII graph", () => asciiText(editor.result));
   copies("#share", "Copy link", () => {
     writeUrl();
     return location.href;

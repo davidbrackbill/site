@@ -71,7 +71,7 @@ header,
 #keys,
 #search,
 #transfer,
-#mermaid-preview {
+pre[role="tooltip"] {
   border: 1px solid var(--border);
   background: var(--base00);
 }
@@ -138,7 +138,7 @@ header,
 }
 #samples-menu,
 #keys,
-#mermaid-preview {
+pre[role="tooltip"] {
   border-radius: 10px;
 }
 #samples-menu {
@@ -460,13 +460,16 @@ main {
 #canvas .mw-zoom-btn {
   flex-grow: 1;
 }
-#mermaid-preview::before {
+#ascii-preview::before {
+  content: "Copy ASCII graph";
+}
+pre[role="tooltip"]::before {
   content: "Copy Mermaid";
   display: block;
   color: var(--base0b);
   margin-bottom: 6px;
 }
-#mermaid-preview {
+pre[role="tooltip"] {
   display: none;
   position: absolute;
   bottom: 100%;
@@ -485,12 +488,12 @@ main {
   overflow-wrap: anywhere;
   box-shadow: var(--shadow);
 }
-#copy:focus-visible + #mermaid-preview {
+[aria-describedby]:focus-visible + pre[role="tooltip"] {
   display: block;
 }
 @media (hover: hover) {
-  #copy:hover + #mermaid-preview,
-  #mermaid-preview:hover {
+  [aria-describedby]:hover + pre[role="tooltip"],
+  pre[role="tooltip"]:hover {
     display: block;
   }
 }
@@ -522,10 +525,10 @@ main {
   color: var(--base08);
   font-size: 13px;
 }
-#canvas .mw-zoom-btn:not(#copy) {
+#canvas .mw-zoom-btn:not([aria-describedby]) {
   position: relative;
 }
-#canvas .mw-zoom-btn:not(#copy):is(:hover, :focus-visible) {
+#canvas .mw-zoom-btn:not([aria-describedby]):is(:hover, :focus-visible) {
   &::before,
   &::after {
     pointer-events: none;
