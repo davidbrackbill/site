@@ -1,3 +1,4 @@
+import { mountAscii } from "./ascii/panel.ts";
 import { toggleDirection } from "./diagrams.ts";
 import { isTyping, listen, take } from "./dom.ts";
 import { mountEditor } from "./editor.ts";
@@ -36,6 +37,7 @@ export function mountPlayground(root: HTMLElement) {
 
   const controls = find(".mw-zoom-controls");
   controls.prepend(find<HTMLTemplateElement>("#canvas-controls").content.cloneNode(true));
+  mountAscii(controls, editor);
   const help = find("#toggle-keys");
   controls.append(help);
   for (const button of controls.querySelectorAll<HTMLButtonElement>("button[title]")) {
