@@ -5,6 +5,7 @@ import { Graph } from "dagre-d3-es/src/graphlib/index.js";
 const NODE_WIDTH = 28;
 const LABEL_WIDTH = 20;
 const MARGIN = 8;
+const RETURN_ROWS = 6;
 const COST = {
   across: 2,
   down: 4,
@@ -14,6 +15,7 @@ const COST = {
   side: 8,
   against: 24,
   beside: 2,
+  apart: 12,
 };
 
 const STEPS = [
@@ -152,6 +154,14 @@ function arrange(graph: FlowGraph) {
     return [{ edge, source, target, rows, width }];
   });
   layout(dagre, {});
+  if (sideways) {
+    for (const { edge, source, target, rows } of edges) {
+      const ahead = dagre.node(target).x - dagre.node(source).x;
+      if (rows.length && (flow === 1 ? ahead < 0 : ahead > 0))
+        dagre.edge(source, target, edge.entityId).height = rows.length + 2 * RETURN_ROWS;
+    }
+    layout(dagre, {});
+  }
 
   const corner = (at: { x: number; y: number }, width: number, height: number) => ({
     x: Math.round(at.x - width / 2),
@@ -184,7 +194,7 @@ function arrange(graph: FlowGraph) {
       return {
         title: title ?? id,
         width: Math.round(width),
-        height: Math.round(height),
+        height: Math.round(height) + 1,
         ...corner({ x, y }, width, height),
       };
     }),
@@ -239,18 +249,26 @@ export function flowchartText({ flowchart }: ParseResult) {
       }),
     );
 
-  function ports({ x, y, width, rows }: Box, facing: number) {
+  function ports(box: Box, facing: number, leg: Leg) {
+    const { x, y, width, rows } = box;
+    const aside = labels.includes(box) ? 3 * COST.side : COST.side;
     return [0, 1, 2, 3].flatMap((side) => {
       const along = side % 2 ? rows.length : width;
-      const turn = side === facing ? 0 : side === opposite(facing) ? COST.against : COST.side;
-      return Array.from({ length: along }, (_, i) => {
+      const turn = side === facing ? 0 : side === opposite(facing) ? COST.against : aside;
+      const spots = Array.from({ length: along }, (_, i) => {
         const column = side === 1 ? x + width - 1 : side === 3 ? x : x + i;
         const row = side === 0 ? y : side === 2 ? y + rows.length - 1 : y + i;
         const border = row * columns + column;
         const [dx, dy] = STEPS[side]!;
-        const cost = turn + Math.abs(i - Math.floor((along - 1) / 2)) * COST.offCentre;
-        return { side, border, cell: border + dy * columns + dx, cost };
+        const cell = border + dy * columns + dx;
+        const offset = Math.abs(i - Math.floor((along - 1) / 2));
+        return { side, border, cell, offset, taken: !!joined(cell, leg)?.end };
       }).filter(({ border }) => !/[╭╮╰╯╱╲┌┐└┘]/.test(text[border]!) && !gaps.has(border));
+      const apart = spots.some(({ taken }) => taken) ? COST.apart : 0;
+      return spots.map(({ offset, taken, ...spot }) => ({
+        ...spot,
+        cost: turn + (taken ? 0 : apart + offset * COST.offCentre),
+      }));
     });
   }
 
@@ -287,9 +305,12 @@ export function flowchartText({ flowchart }: ParseResult) {
 
   function route(leg: Leg) {
     const facing = backward(leg) ? opposite(flow) : flow;
-    const starts = ports(leg.from, facing);
+    const starts = ports(leg.from, facing, leg);
     const goals = new Map(
-      ports(leg.to, opposite(facing)).map((port) => [port.cell * 4 + opposite(port.side), port]),
+      ports(leg.to, opposite(facing), leg).map((port) => [
+        port.cell * 4 + opposite(port.side),
+        port,
+      ]),
     );
     const total = cells * 4;
     const best = new Int32Array(total * 2).fill(2 ** 30);
