@@ -161,6 +161,15 @@ export function diagramOf({ flowchart, sequence: messages }: ParseResult): Diagr
   return messages ? sequence(messages) : null;
 }
 
+export function neighborMessages({ sequence: messages }: ParseResult, participant: string) {
+  const ids = messages?.participants.map((p) => p.id) ?? [];
+  const at = ids.indexOf(participant);
+  return [
+    { label: "← Message left", target: ids[at - 1] },
+    { label: "→ Message right", target: ids[at + 1] },
+  ].flatMap(({ label, target }) => (target ? [{ label, target }] : []));
+}
+
 export function renamed(before: Diagram | null, after: Diagram | null, id: string) {
   if (!before || !after || before.nodes.length !== after.nodes.length) return;
   if (!before.nodeById.has(id) || after.nodeById.has(id)) return;

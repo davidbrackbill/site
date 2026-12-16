@@ -80,8 +80,8 @@ describe("fitting the diagram", () => {
   const PANE = { width: 1280, height: 720 };
 
   test("a tall diagram shrinks to stay below the toolbar", () => {
-    const fit = fitInside(PANE, { top: 76, right: 0 }, { width: 800, height: 1264 }, 0.54);
-    expect(fit).toEqual({ scale: 0.5, x: 440, y: 76 });
+    const fit = fitInside(PANE, { top: 76, right: 0 }, { width: 800, height: 1208 }, 0.54);
+    expect(fit).toEqual({ scale: 0.5, x: 440, y: 96 });
   });
 
   test("a short diagram keeps its size and stays centered", () => {
@@ -91,15 +91,15 @@ describe("fitting the diagram", () => {
 
   test.each([
     [400, 440],
-    [800, 188],
+    [800, 180],
   ])("a diagram %i wide moves only as far as the keybindings need", (width, x) => {
     const fit = fitInside(PANE, { top: 76, right: 280 }, { width, height: 200 }, 1);
     expect(fit).toEqual({ scale: 1, x, y: 260 });
   });
 
   test("a wide diagram shrinks to stay beside the keybindings", () => {
-    const fit = fitInside(PANE, { top: 76, right: 280 }, { width: 1952, height: 200 }, 0.7);
-    expect(fit).toEqual({ scale: 0.5, x: 12, y: 310 });
+    const fit = fitInside(PANE, { top: 76, right: 280 }, { width: 1920, height: 200 }, 0.7);
+    expect(fit).toEqual({ scale: 0.5, x: 20, y: 310 });
   });
 });
 

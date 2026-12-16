@@ -1,4 +1,5 @@
 import { MermaidCanvasView, type PopoverAction, type ViewOptions } from "@visimer/dom";
+import { neighborMessages } from "./diagrams.ts";
 import type { Press } from "./keys.ts";
 import { fitInside, type Target } from "./spatial.ts";
 
@@ -14,6 +15,13 @@ interface Viewport extends Position {
   applyViewTransform(): void;
   actionsFor(id: string): PopoverAction[];
   updatePopover(): void;
+  plusMenu: HTMLElement | null;
+  pendingEditEntity: string | null;
+  lastPointerWasTouch: boolean;
+  lifelineClearTimer: ReturnType<typeof setTimeout> | undefined;
+  clearLifelineUi(): void;
+  onLifelineHover(event: MouseEvent): void;
+  openPlusMenu(button: HTMLElement, participant: string, afterEvent: string | null): void;
 }
 
 export const ENTITY = /^(node|edge|participant|event):/;
@@ -37,6 +45,46 @@ export class Canvas extends MermaidCanvasView {
   constructor(options: ViewOptions) {
     super(options);
     this.viewport.updatePopover = () => {};
+    this.addNeighborMessages();
+    this.showPlusOnTap();
+  }
+
+  private showPlusOnTap() {
+    const view = this.viewport;
+    const transform = view.applyViewTransform.bind(view);
+    view.applyViewTransform = () => {
+      view.clearLifelineUi();
+      transform();
+    };
+    this.container.addEventListener("click", (event) => {
+      if (!view.lastPointerWasTouch) return;
+      clearTimeout(view.lifelineClearTimer);
+      view.clearLifelineUi();
+      view.onLifelineHover(event);
+    });
+  }
+
+  private addNeighborMessages() {
+    const view = this.viewport;
+    const open = view.openPlusMenu.bind(view);
+    view.openPlusMenu = (button, participant, afterEvent) => {
+      open(button, participant, afterEvent);
+      const items = neighborMessages(this.editor.result, participant).map(({ label, target }) => {
+        const item = document.createElement("button");
+        item.textContent = label;
+        item.addEventListener("click", (event) => {
+          event.stopPropagation();
+          view.clearLifelineUi();
+          const added = this.editor.dispatch(
+            { type: "seq.addMessage", source: participant, target, text: "message", afterEvent },
+            "canvas",
+          );
+          view.pendingEditEntity = added?.created?.[0] ?? null;
+        });
+        return item;
+      });
+      view.plusMenu?.prepend(...items);
+    };
   }
 
   private get viewport() {

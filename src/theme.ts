@@ -1,7 +1,15 @@
+const WRAPPED_LABELS = `foreignObject > div {
+  display: block !important;
+  width: max-content !important;
+  min-width: min-content;
+  white-space: break-spaces !important;
+}`;
+
 export function themeConfig(styles: CSSStyleDeclaration) {
   const color = (slot: string) => styles.getPropertyValue(`--${slot}`).trim();
   return {
     theme: "base",
+    themeCSS: WRAPPED_LABELS,
     sequence: { diagramMarginX: 8, diagramMarginY: 8 },
     themeVariables: {
       darkMode: true,

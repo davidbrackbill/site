@@ -126,6 +126,16 @@ header,
 #canvas .mw-lifeline-plus:focus-visible {
   outline-offset: -3px;
 }
+@media (hover: hover) {
+  #canvas .mw-lifeline-plus:not(:hover, :focus-visible) {
+    opacity: 0;
+  }
+  #canvas .mw-lifeline-plus::before {
+    content: "";
+    position: absolute;
+    inset: -21px;
+  }
+}
 #samples-menu,
 #keys,
 #mermaid-preview {
@@ -147,6 +157,12 @@ header,
   border-color: transparent;
   text-align: left;
   font-size: 13px;
+}
+#app[data-diagram="flowchart"] [data-sample="sequence"]::after,
+#app:not([data-diagram="flowchart"]) [data-sample="flowchart"]::after {
+  content: "Tab";
+  float: right;
+  color: var(--base0b);
 }
 header,
 .toolbar {

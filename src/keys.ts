@@ -20,9 +20,8 @@ const PLACES: Record<string, Place> = {
 const isMotion = (key: string): key is Motion => ["h", "j", "k", "l"].includes(key);
 
 function step(diagram: Diagram, locate: () => Target[], from: string | undefined, key: string) {
-  if (key === "g") return diagram.nodes[0]?.id;
   if (key === "G") return diagram.nodes.at(-1)?.id;
-  if (!from) return diagram.root;
+  if (!from || key === "g") return diagram.root;
   if (isMotion(key)) return nearest(locate(), from, key);
   const node = diagram.nodeById.get(from);
   if (node) return diagram.nodes[node.index + (key === "w" ? 1 : -1)]?.id;
@@ -33,11 +32,9 @@ function step(diagram: Diagram, locate: () => Target[], from: string | undefined
 
 export function createKeymap(editor: Editor, locate: () => Target[]) {
   let visual = false;
-  let waitingForG = false;
 
   function reset() {
     visual = false;
-    waitingForG = false;
   }
 
   editor.on("change", reset);
@@ -48,7 +45,6 @@ export function createKeymap(editor: Editor, locate: () => Target[]) {
   }
 
   function jump(id: string, from: readonly string[] = editor.selection) {
-    waitingForG = false;
     if (!visual) return select([id]);
     const index = from.indexOf(id);
     return select(index < 0 ? [...from, id] : from.slice(0, index + 1));
@@ -59,8 +55,6 @@ export function createKeymap(editor: Editor, locate: () => Target[]) {
     if (!diagram) return null;
     const path = editor.selection;
     const selected = path.at(-1);
-    const secondG = waitingForG;
-    waitingForG = false;
 
     if (key === "u" || key === "ctrl+r") {
       reset();
@@ -81,11 +75,6 @@ export function createKeymap(editor: Editor, locate: () => Target[]) {
     }
     if (visual && key === "o") return select(path.toReversed());
 
-    if (key === "g" && !secondG) {
-      waitingForG = true;
-      return {};
-    }
-    if (secondG && key !== "g") return {};
     if (key === "z") return { zoom: "fit" };
     if (key === "+" || key === "-") return { zoom: key === "+" ? "in" : "out" };
     if (isMotion(key) || ["g", "G", "w", "b"].includes(key)) {
@@ -124,7 +113,7 @@ export function createKeymap(editor: Editor, locate: () => Target[]) {
     press,
     reset,
     jump,
-    hints: (searched = false) => hintsFor(editor, visual, waitingForG, searched),
+    hints: (searched = false) => hintsFor(editor, visual, searched),
     get visual() {
       return visual;
     },

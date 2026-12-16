@@ -33,7 +33,7 @@ export function nearest(targets: Target[], from: string, motion: Motion): string
   return ahead.id ?? wide.id;
 }
 
-const FIT_MARGIN = 12;
+const FIT_MARGIN = 20;
 
 interface Size {
   width: number;
@@ -47,12 +47,12 @@ export function fitInside(
   scale: number,
 ) {
   const free = pane.width - inset.right;
-  const widest = inset.right ? (free - FIT_MARGIN * 2) / width : scale;
-  const tallest = (pane.height - inset.top - FIT_MARGIN) / height;
+  const widest = (free - FIT_MARGIN * 2) / width;
+  const tallest = (pane.height - inset.top - FIT_MARGIN * 2) / height;
   const fitted = Math.min(scale, Math.max(Math.min(widest, tallest), 0.1));
   return {
     scale: fitted,
     x: Math.min((pane.width - width * fitted) / 2, free - FIT_MARGIN - width * fitted),
-    y: Math.max((pane.height - height * fitted) / 2, inset.top),
+    y: Math.max((pane.height - height * fitted) / 2, inset.top + FIT_MARGIN),
   };
 }

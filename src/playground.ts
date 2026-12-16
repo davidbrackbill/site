@@ -10,9 +10,9 @@ const COPIED_DELAY = 1400;
 const KEYS_SETTING = "vimmer-keys";
 const SHORTCUTS: Record<string, string> = { "Zoom out": "-", "Zoom in": "+", "Fit diagram": "z" };
 
-function savedKeys() {
+function saved(name: string) {
   try {
-    return localStorage.getItem(KEYS_SETTING);
+    return localStorage.getItem(name);
   } catch {
     return null;
   }
@@ -59,13 +59,17 @@ export function mountPlayground(root: HTMLElement) {
     localStorage.setItem(KEYS_SETTING, keys.hidden ? "hidden" : "shown");
   }
   const phone = matchMedia("(max-width: 720px)").matches;
-  if ((savedKeys() ?? (phone ? "hidden" : "shown")) === "shown") toggleKeys();
+  if ((saved(KEYS_SETTING) ?? (phone ? "hidden" : "shown")) === "shown") toggleKeys();
   capture(root, "keydown", (event) => {
-    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     if (isTyping(event)) return;
-    if (event.key !== "?") return;
+    const switching = document.activeElement === view.container || menu.matches(":popover-open");
+    const tab = event.key === "Tab" && !event.shiftKey && switching;
+    if (!tab && event.key !== "?") return;
     take(event);
-    chooseKeys();
+    if (event.repeat) return;
+    if (tab) load(root.dataset.diagram === "flowchart" ? "sequence" : "flowchart");
+    else chooseKeys();
   });
   on(help, "click", chooseKeys);
   on(menu, "toggle", () => {
@@ -145,11 +149,18 @@ export function mountPlayground(root: HTMLElement) {
     });
   });
 
+  function load(key: PresetKey) {
+    const current = root.dataset.diagram;
+    const { source } = editor;
+    const code = current === key ? null : saved(`vimmer-${key}`);
+    editor.setCode(code ?? PRESETS[key], "api");
+    view.moveTo({ ...view.position, hasUserView: false });
+    showDiagram();
+    localStorage.setItem(`vimmer-${current}`, source);
+  }
   on(menu, "click", (e) => {
     const key = (e.target as HTMLElement).dataset.sample as PresetKey | undefined;
-    if (!key) return;
-    editor.setCode(PRESETS[key], "api");
-    showDiagram();
+    if (key) load(key);
   });
 
   return {

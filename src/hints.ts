@@ -32,18 +32,17 @@ export const SEARCHING: Hints = {
 export function hintsFor(
   { diagram, selection: path, canUndo, canRedo }: Editor,
   visual: boolean,
-  waitingForG: boolean,
   searched: boolean,
 ): Hints {
   const selected = path.at(-1) ?? "";
   if (!diagram) return { title: "Limited support", groups: [] };
-  if (waitingForG) return { title: "g", groups: [{ g: "first", Esc: "cancel" }] };
 
   const { nodeById, linkById } = diagram;
   const node = nodeById.has(selected);
   const link = linkById.has(selected);
   const move: Group = {
     "h j k l": "move",
+    g: "go to root",
     "/": "search",
     "n N": searched && "next, previous match",
   };

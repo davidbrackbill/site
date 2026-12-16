@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { MermaidWysiwygEditor } from "@visimer/core";
-import { diagramOf, renamed } from "../src/diagrams.ts";
+import { diagramOf, neighborMessages, renamed } from "../src/diagrams.ts";
 import { Editor } from "../src/document.ts";
 import { createKeymap } from "../src/keys.ts";
 import { PRESETS } from "../src/samples.ts";
@@ -285,6 +285,16 @@ describe("sequence messages", () => {
     expect(messages(editor).at(-1)).toBe("D>E");
   });
 
+  test.each([
+    ["H", ["→ Message right E"]],
+    ["E", ["← Message left H", "→ Message right D"]],
+    ["D", ["← Message left E"]],
+  ])("the menu on %s offers a message to each neighbor", (participant, expected) => {
+    const { editor } = setup(PRESETS.sequence);
+    const items = neighborMessages(editor.result, participant);
+    expect(items.map((i) => `${i.label} ${i.target}`)).toEqual(expected);
+  });
+
   test("d on a message selects the one before it", () => {
     const { editor, press } = setup(PRESETS.sequence, "event:5");
     press("d");
@@ -373,7 +383,6 @@ describe("key hints", () => {
     [TREE, "edge:A->B#0", ""],
     [TREE, "node:A", "v"],
     [TREE, "node:A", "vjj"],
-    [TREE, "node:A", "g"],
     [PRESETS.sequence, undefined, ""],
     [PRESETS.sequence, "participant:H", ""],
     [PRESETS.sequence, "event:5", ""],
@@ -514,7 +523,7 @@ describe("visual selections", () => {
 
   test("node jumps follow diagram order and v keeps the active end", () => {
     const { editor, press } = setup(TREE, "node:C");
-    for (const key of "ggvww") press(key);
+    for (const key of "gvww") press(key);
     expect(editor.selection).toEqual(["node:A", "node:B", "node:C"]);
     press("v");
     expect(editor.selection).toEqual(["node:C"]);
