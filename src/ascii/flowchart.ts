@@ -37,7 +37,7 @@ const CORNERS: Partial<Record<ShapeId, string>> = {
   stadium: "╭╮╰╯",
   circle: "╭╮╰╯",
   doublecircle: "╭╮╰╯",
-  diamond: "╱╲╲╱",
+  diamond: "◇◇◇◇",
   hexagon: "╱╲╲╱",
 };
 
@@ -97,13 +97,11 @@ function outline(label: string, shape: ShapeId) {
   const lines = centred(wrap(label, NODE_WIDTH));
   const corners = CORNERS[shape] ?? "┌┐└┘";
   const bar = "─".repeat(toCells(lines[0]!).length);
-  if (corners[0] !== "╱")
-    return [
-      `${corners[0]}${bar}${corners[1]}`,
-      ...lines.map((line) => `│${line}│`),
-      `${corners[2]}${bar}${corners[3]}`,
-    ];
-  return [` ╱${bar}╲ `, ...lines.map((line) => `< ${line} >`), ` ╲${bar}╱ `];
+  return [
+    `${corners[0]}${bar}${corners[1]}`,
+    ...lines.map((line) => `│${line}│`),
+    `${corners[2]}${bar}${corners[3]}`,
+  ];
 }
 
 function arrange(graph: FlowGraph, room: number) {
@@ -253,7 +251,6 @@ function draw(flowchart: FlowGraph, room: number) {
   const height = Math.max(...areas.map((area) => area.y + area.height)) - top + MARGIN;
   const cells = columns * height;
   const text: (string | undefined)[] = Array(cells);
-  const gaps = new Set<number>();
   const wires: Wire[][] = Array.from({ length: cells }, () => []);
 
   for (const frame of frames) {
@@ -277,9 +274,7 @@ function draw(flowchart: FlowGraph, room: number) {
   for (const { x, y, rows } of solids)
     rows.forEach((row, r) =>
       toCells(row).forEach((char, c) => {
-        const cell = (y + r) * columns + x + c;
-        text[cell] = char;
-        if (char === " " && /[╱╲]/.test(rows[0]!)) gaps.add(cell);
+        text[(y + r) * columns + x + c] = char;
       }),
     );
 
@@ -297,7 +292,7 @@ function draw(flowchart: FlowGraph, room: number) {
         const cell = border + dy * columns + dx;
         const offset = Math.abs(i - Math.floor((along - 1) / 2));
         return { side, border, cell, offset, taken: !!joined(cell, leg)?.end };
-      }).filter(({ border }) => !/[╭╮╰╯╱╲┌┐└┘]/.test(text[border]!) && !gaps.has(border));
+      }).filter(({ border }) => !/[╭╮╰╯╱╲◇┌┐└┘]/.test(text[border]!));
       const apart = spots.some(({ taken }) => taken) ? COST.apart : 0;
       return spots.map(({ offset, taken, ...spot }) => ({
         ...spot,

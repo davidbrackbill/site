@@ -9,9 +9,9 @@ exports[`flowchart text sample top down looks the same 1`] = `
                         │
                         │
                         ▼
-              ╱──────────────────╲
-            ┌<  Needs a diagram?  >┐
-            │ ╲──────────────────╱ │
+              ◇──────────────────◇
+            ┌─┤ Needs a diagram? ├─┐
+            │ ◇──────────────────◇ │
             │                      │
             │                      │
            Yes                     No
@@ -32,13 +32,13 @@ exports[`flowchart text sample top down looks the same 1`] = `
 
 exports[`flowchart text sample left to right looks the same 1`] = `
 "
-                                                      ┌──────────────────────┐      ┌──────────────────────┐
-                                            ┌─ Yes ──►│ Click a node to edit ├─────►│ Source stays in sync │
-┌─────────────┐       ╱──────────────────╲  │         └──────────────────────┘      └──────────────────────┘
-│ Write a doc ├─────►<  Needs a diagram?  >─┤
-└─────────────┘       ╲──────────────────╱  │             ┌──────────────┐
-                                            └── No ──────►│ Keep writing │
-                                                          └──────────────┘
+                                                    ┌──────────────────────┐      ┌──────────────────────┐
+                                          ┌─ Yes ──►│ Click a node to edit ├─────►│ Source stays in sync │
+┌─────────────┐      ◇──────────────────◇ │         └──────────────────────┘      └──────────────────────┘
+│ Write a doc ├─────►│ Needs a diagram? ├─┤
+└─────────────┘      ◇──────────────────◇ │             ┌──────────────┐
+                                          └── No ──────►│ Keep writing │
+                                                        └──────────────┘
 "
 `;
 
@@ -52,43 +52,43 @@ exports[`flowchart text single node looks the same 1`] = `
 
 exports[`flowchart text cycle top down looks the same 1`] = `
 "
- ╭───────╮
- │ Start │
- ╰───┬───╯
-     │
-     │
-     │
-     ▼
- ┌───────┐
- │ Build │
- └───┬───┘
-     │ ▲
-     │ │
-     │ No
-     ││
-     ▼│
- ╱────┴──╲
-<  Pass?  >
- ╲───┬───╱
-     │
-     │
-    Yes
-     │
-     ▼
-  ┌──────┐
-  │ Ship │
-  └──────┘
+╭───────╮
+│ Start │
+╰───┬───╯
+    │
+    │
+    │
+    ▼
+┌───────┐
+│ Build │
+└───┬───┘
+    │ ▲
+    │ │
+    │ No
+    ││
+    ▼│
+◇────┴──◇
+│ Pass? │
+◇───┬───◇
+    │
+    │
+   Yes
+    │
+    ▼
+ ┌──────┐
+ │ Ship │
+ └──────┘
 "
 `;
 
 exports[`flowchart text cycle left to right looks the same 1`] = `
 "
-╭───────╮      ┌───────┐           ╱───────╲      ┌─ Yes ─────┐ ┌──────┐
-│ Start ├─────►│ Build ├─────────►<  Pass?  >─────┘           ├►│ Ship │
-╰───────╯      └───────┘           ╲──┬┬───╱       ┌─────┐    │ └──────┘
-                   ▲                  │└╌╌╌╌╌╌╌╌╌╌►│ Ask ├────┘
-                   │                  │            └─────┘
-                   └─────── No ───────┘
+╭───────╮      ┌───────┐          ◇───────◇     ┌─ Yes ─────┐ ┌──────┐
+│ Start ├─────►│ Build ├─────────►│ Pass? ├─────┘           ├►│ Ship │
+╰───────╯      └───────┘          ◇──┬┬───◇      ┌─────┐    │ └──────┘
+                   ▲                 │└╌╌╌╌╌╌╌╌╌►│ Ask ├────┘
+                   │                 │           └─────┘
+                   └─────── No ──────┘
 "
 `;
 
@@ -272,6 +272,14 @@ exports[`flowchart text wide characters looks the same 1`] = `
 "
 `;
 
+exports[`flowchart text node shapes looks the same 1`] = `
+"
+┌─────┐      ╭───────╮      ◇─────────◇      ╱─────────╲      ╭────────╮
+│ Box ├─────►│ Round ├─────►│ Diamond ├─────►│ Hexagon ├─────►│ Circle │
+└─────┘      ╰───────╯      ◇─────────◇      ╲─────────╱      ╰────────╯
+"
+`;
+
 exports[`flowchart text bottom up looks the same 1`] = `
 "
 ┌──────────────────────┐
@@ -289,9 +297,9 @@ exports[`flowchart text bottom up looks the same 1`] = `
            Yes                     No
             │                      │
             │                      │
-            │ ╱──────────────────╲ │
-            └<  Needs a diagram?  >┘
-              ╲──────────────────╱
+            │ ◇──────────────────◇ │
+            └─┤ Needs a diagram? ├─┘
+              ◇──────────────────◇
                         ▲
                         │
                         │
@@ -306,9 +314,9 @@ exports[`flowchart text right to left looks the same 1`] = `
 "
 ┌──────────────────────┐      ┌──────────────────────┐
 │ Source stays in sync │◄─────┤ Click a node to edit │◄── Yes ─┐
-└──────────────────────┘      └──────────────────────┘         │  ╱──────────────────╲       ┌─────────────┐
-                                                               ├─<  Needs a diagram?  >◄─────┤ Write a doc │
-                                  ┌──────────────┐             │  ╲──────────────────╱       └─────────────┘
+└──────────────────────┘      └──────────────────────┘         │ ◇──────────────────◇      ┌─────────────┐
+                                                               ├─┤ Needs a diagram? │◄─────┤ Write a doc │
+                                  ┌──────────────┐             │ ◇──────────────────◇      └─────────────┘
                                   │ Keep writing │◄─────── No ─┘
                                   └──────────────┘
 "

@@ -76,6 +76,8 @@ const FLOWCHARTS = {
     A[日本語] -->|確認| B[🚀 Ship]
     B --> C[Café 👩‍💻]
     A --> D[한국어]`,
+  "node shapes": `flowchart LR
+    A[Box] --> B(Round) --> C{Diamond} --> D{{Hexagon}} --> E((Circle))`,
   "bottom up": PRESETS.flowchart.replace("TD", "BT"),
   "right to left": PRESETS.flowchart.replace("TD", "RL"),
 };
@@ -135,9 +137,8 @@ function connections(text: string, nodes: string[], labels: string[]) {
     const x = [...rows[y]!.join("").split(` ${name} `)[0]!].length;
     const width = name.length + 2;
     const edge = nodes.includes(name) ? 1 : 0;
-    const side = rows[y]![x - 2] === "<" && rows[y]![x - 1] === " " ? 2 : edge;
     for (let row = y - edge; row <= y + edge; row++)
-      for (let column = x - side; column < x + width + side; column++)
+      for (let column = x - edge; column < x + width + edge; column++)
         regions.set(`${column},${row}`, name);
   }
   const found = new Set<string>();
