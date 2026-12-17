@@ -1,11 +1,13 @@
 import type { EdgeArrow, EdgeLine, FlowGraph, ParseResult, ShapeId } from "@visimer/core";
 import { layout } from "dagre-d3-es/src/dagre/index.js";
 import { Graph } from "dagre-d3-es/src/graphlib/index.js";
+import { toCells } from "./cells.ts";
 
 const NODE_WIDTH = 28;
 const LABEL_WIDTH = 20;
 const MARGIN = 8;
 const RETURN_ROWS = 6;
+const EXTRA_ROOM = 4;
 const COST = {
   across: 2,
   down: 4,
@@ -53,6 +55,7 @@ interface Leg {
   line: EdgeLine;
   tail: EdgeArrow;
   head: EdgeArrow;
+  bundle: Leg[];
 }
 
 interface Wire {
@@ -74,7 +77,7 @@ function wrap(text: string, limit: number) {
       const lines = [""];
       for (const word of part.trim().split(/\s+/)) {
         const line = lines.at(-1)!;
-        if (line && line.length + word.length >= limit) lines.push(word);
+        if (line && toCells(line).length + toCells(word).length >= limit) lines.push(word);
         else lines[lines.length - 1] = line ? `${line} ${word}` : word;
       }
       return lines;
@@ -82,9 +85,9 @@ function wrap(text: string, limit: number) {
 }
 
 function centred(lines: string[]) {
-  const width = Math.max(...lines.map((line) => [...line].length));
+  const width = Math.max(...lines.map((line) => toCells(line).length));
   return lines.map((line) => {
-    const space = width - [...line].length;
+    const space = width - toCells(line).length;
     const left = Math.floor(space / 2);
     return ` ${" ".repeat(left)}${line}${" ".repeat(space - left)} `;
   });
@@ -93,7 +96,7 @@ function centred(lines: string[]) {
 function outline(label: string, shape: ShapeId) {
   const lines = centred(wrap(label, NODE_WIDTH));
   const corners = CORNERS[shape] ?? "┌┐└┘";
-  const bar = "─".repeat(lines[0]!.length);
+  const bar = "─".repeat(toCells(lines[0]!).length);
   if (corners[0] !== "╱")
     return [
       `${corners[0]}${bar}${corners[1]}`,
@@ -103,16 +106,16 @@ function outline(label: string, shape: ShapeId) {
   return [` ╱${bar}╲ `, ...lines.map((line) => `< ${line} >`), ` ╲${bar}╱ `];
 }
 
-function arrange(graph: FlowGraph) {
+function arrange(graph: FlowGraph, room: number) {
   const flow = FLOWS[graph.direction ?? ""] ?? 2;
   const sideways = flow % 2 === 1;
   const labelled = graph.edges.some((edge) => edge.label);
   const dagre = new Graph({ multigraph: true, compound: true });
   dagre.setGraph({
     rankdir: ["BT", "LR", "TB", "RL"][flow],
-    nodesep: sideways ? 1 : 4,
+    nodesep: (sideways ? 1 : 4) + room,
     edgesep: sideways ? 1 : 3,
-    ranksep: sideways ? 6 : labelled ? 4 : 3,
+    ranksep: (sideways ? 6 : labelled ? 4 : 3) + room,
   });
 
   const groups = new Set(graph.subgraphs.map(({ id }) => id));
@@ -135,7 +138,7 @@ function arrange(graph: FlowGraph) {
   const boxes = new Map<string, Box>();
   for (const { id, label, shape } of nodes) {
     const rows = outline(label, shape);
-    const width = [...rows[0]!].length;
+    const width = toCells(rows[0]!).length;
     boxes.set(id, { id, x: 0, y: 0, width, rows });
     dagre.setNode(id, { width, height: rows.length });
   }
@@ -148,7 +151,7 @@ function arrange(graph: FlowGraph) {
     const target = member(edge.target);
     if (!source || !target) return [];
     const rows = edge.label ? centred(wrap(edge.label, LABEL_WIDTH)) : [];
-    const width = rows[0]?.length ?? 0;
+    const width = toCells(rows[0] ?? "").length;
     const size = { width, height: rows.length, labelpos: "c" };
     dagre.setEdge(source, target, size, edge.entityId);
     return [{ edge, source, target, rows, width }];
@@ -175,13 +178,13 @@ function arrange(graph: FlowGraph) {
     const { line, arrowStart: tail, arrowEnd: head } = edge.seg;
     const from = boxes.get(source)!;
     const to = boxes.get(target)!;
-    if (!rows.length) return [{ from, to, line, tail, head }];
+    if (!rows.length) return [{ from, to, line, tail, head, bundle: [] }];
     const at = corner(dagre.edge(source, target, edge.entityId), width, rows.length);
     const label = { id: edge.entityId, width, rows, ...at };
     labels.push(label);
     return [
-      { from, to: label, line, tail, head: "open" },
-      { from: label, to, line, tail: "open", head },
+      { from, to: label, line, tail, head: "open", bundle: [] },
+      { from: label, to, line, tail: "open", head, bundle: [] },
     ];
   });
   return {
@@ -201,14 +204,43 @@ function arrange(graph: FlowGraph) {
   };
 }
 
-const merges = (a: Leg, b: Leg) =>
-  a.line === b.line &&
-  ((a.from === b.from && a.tail === "open" && b.tail === "open") ||
-    (a.to === b.to && a.head === b.head));
+function unambiguous(legs: Leg[]) {
+  const sources = new Set(legs.map(({ from }) => from));
+  const targets = new Set(legs.map(({ to }) => to));
+  return (
+    legs.every(
+      (leg) =>
+        leg.line === legs[0]!.line &&
+        leg.tail === "open" &&
+        legs.every((other) => other.to !== leg.to || other.head === leg.head),
+    ) &&
+    [...sources].every((from) =>
+      [...targets].every((to) => legs.some((leg) => leg.from === from && leg.to === to)),
+    )
+  );
+}
+
+function bundle(legs: Leg[]) {
+  for (const leg of legs) leg.bundle = [leg];
+  for (const end of ["from", "to"] as const)
+    for (const leg of legs)
+      for (const other of legs) {
+        if (leg[end] !== other[end] || leg.bundle === other.bundle) continue;
+        const merged = [...leg.bundle, ...other.bundle];
+        if (unambiguous(merged)) for (const each of merged) each.bundle = merged;
+      }
+}
 
 export function flowchartText({ flowchart }: ParseResult) {
   if (!flowchart?.nodes.length) return "";
-  const { flow, boxes, labels, legs, frames } = arrange(flowchart);
+  let drawing = draw(flowchart, 0);
+  for (let room = 1; drawing.missed && room <= EXTRA_ROOM; room++) drawing = draw(flowchart, room);
+  return drawing.text;
+}
+
+function draw(flowchart: FlowGraph, room: number) {
+  const { flow, boxes, labels, legs, frames } = arrange(flowchart, room);
+  bundle(legs);
   const solids = [...boxes, ...labels];
   const areas = [...solids.map((box) => ({ ...box, height: box.rows.length })), ...frames];
   const left = Math.min(...areas.map(({ x }) => x)) - MARGIN;
@@ -236,13 +268,15 @@ export function flowchartText({ flowchart }: ParseResult) {
     put(right, frame.y, 12);
     put(frame.x, bottom, 3);
     put(right, bottom, 9);
-    [...` ${frame.title} `].slice(0, frame.width - 4).forEach((char, i) => {
-      text[frame.y * columns + frame.x + 2 + i] = char;
-    });
+    toCells(` ${frame.title} `)
+      .slice(0, frame.width - 4)
+      .forEach((char, i) => {
+        text[frame.y * columns + frame.x + 2 + i] = char;
+      });
   }
   for (const { x, y, rows } of solids)
     rows.forEach((row, r) =>
-      [...row].forEach((char, c) => {
+      toCells(row).forEach((char, c) => {
         const cell = (y + r) * columns + x + c;
         text[cell] = char;
         if (char === " " && /[╱╲]/.test(rows[0]!)) gaps.add(cell);
@@ -275,12 +309,11 @@ export function flowchartText({ flowchart }: ParseResult) {
   const joined = (cell: number, leg: Leg) =>
     wires[cell]!.find(
       ({ legs: others, head }) =>
-        others.length &&
-        others.every((other) => merges(other, leg) && (!head || other.to === leg.to)),
+        others[0]?.bundle === leg.bundle && (!head || others.every((other) => other.to === leg.to)),
     );
 
   function enter(cell: number, direction: number, leg: Leg) {
-    if (text[cell]) return;
+    if (text[cell] !== undefined) return;
     const shared = joined(cell, leg);
     const others = wires[cell]!.filter((wire) => wire !== shared);
     const across = direction % 2 ? VERTICAL : HORIZONTAL;
@@ -288,7 +321,8 @@ export function flowchartText({ flowchart }: ParseResult) {
     const step = direction % 2 ? COST.across : COST.down;
     const [side, ahead] = direction % 2 ? [columns, 1] : [1, columns];
     const beside =
-      (text[cell - side] || text[cell + side]) && !text[cell - ahead] && !text[cell + ahead];
+      [cell - side, cell + side].some((at) => text[at] !== undefined) &&
+      [cell - ahead, cell + ahead].every((at) => text[at] === undefined);
     const cost = step - (shared ? 1 : 0) + others.length * COST.cross + (beside ? COST.beside : 0);
     const split = shared && shared.mask !== VERTICAL && shared.mask !== HORIZONTAL;
     return { cost, crossing: others.length > 0, split };
@@ -400,7 +434,7 @@ export function flowchartText({ flowchart }: ParseResult) {
   }
 
   function glyph(cell: number) {
-    if (text[cell]) return text[cell];
+    if (text[cell] !== undefined) return text[cell];
     const wire = wires[cell]!.find(({ mask }) => mask === VERTICAL) ?? wires[cell]![0];
     if (!wire) return " ";
     if (wire.head) return wire.head;
@@ -421,8 +455,6 @@ export function flowchartText({ flowchart }: ParseResult) {
     .map((row) => row.slice(indent));
   const name = ({ id, rows: lines }: Box) =>
     labels.some((label) => label.id === id) ? lines.join(" ").trim() : id;
-  return [
-    ...drawn,
-    ...missed.map(({ from, to }) => `(not drawn: ${name(from)} → ${name(to)})`),
-  ].join("\n");
+  const notes = missed.map(({ from, to }) => `(not drawn: ${name(from)} → ${name(to)})`);
+  return { text: [...drawn, ...notes].join("\n"), missed: missed.length };
 }

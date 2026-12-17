@@ -1,6 +1,6 @@
 import type { ParseResult, SeqEvent } from "@visimer/core";
+import { toCells } from "./cells.ts";
 
-const PLAIN: Record<string, string> = { "─": "-", "╌": ".", "│": "|", "►": ">", "◄": "<" };
 const HEADS: Record<string, [string, string]> = {
   ">>": ["◄", "►"],
   x: ["x", "x"],
@@ -8,13 +8,14 @@ const HEADS: Record<string, [string, string]> = {
 };
 
 const split = (text: string) => text.trim().split(/<br\s*\/?>/i);
-const widest = (lines: string[]) => Math.max(...lines.map((line) => [...line].length));
+const widest = (lines: string[]) => Math.max(...lines.map((line) => toCells(line).length));
 
 function box(lines: string[]) {
   const width = widest(lines);
   const rows = lines.map((line) => {
-    const left = Math.floor((width - [...line].length) / 2);
-    return `│ ${(" ".repeat(left) + line).padEnd(width)} │`;
+    const space = width - toCells(line).length;
+    const left = Math.floor(space / 2);
+    return `│ ${" ".repeat(left)}${line}${" ".repeat(space - left)} │`;
   });
   return [`┌${"─".repeat(width + 2)}┐`, ...rows, `└${"─".repeat(width + 2)}┘`];
 }
@@ -60,7 +61,7 @@ export function sequenceText({ sequence, lines }: ParseResult) {
   }
   const rows: string[][] = [];
   const put = (row: string[], start: number, text: string) =>
-    [...text].forEach((char, i) => (row[start + i] = char));
+    toCells(text).forEach((char, i) => (row[start + i] = char));
   function line(...parts: [number, string][]) {
     const row: string[] = [];
     for (let i = 0; i < participants.length; i++) row[x[i]!] = "│";
@@ -87,7 +88,7 @@ export function sequenceText({ sequence, lines }: ParseResult) {
     while (marks.length && marks[0]!.index < index) {
       const { text } = marks.shift()!;
       line();
-      line([0, `╌╌${text}`.padEnd(total, "╌")]);
+      line([0, "╌".repeat(total)], [2, text]);
     }
   }
 
@@ -105,7 +106,8 @@ export function sequenceText({ sequence, lines }: ParseResult) {
         placement === "left of" ? left - width - 1 : placement === "right of" ? right + 2 : middle;
       for (const row of note) {
         const fill = row[0] === "│" ? " " : "─";
-        line([Math.max(start, 0), row.slice(0, -1).padEnd(width - 1, fill) + row.at(-1)]);
+        const gap = fill.repeat(width - toCells(row).length);
+        line([Math.max(start, 0), row.slice(0, -1) + gap + row.at(-1)]);
       }
       continue;
     }
@@ -120,7 +122,7 @@ export function sequenceText({ sequence, lines }: ParseResult) {
     }
     const space = right - left - 1;
     for (const row of text)
-      line([left + 1 + Math.max(0, Math.floor((space - [...row].length) / 2)), row]);
+      line([left + 1 + Math.max(0, Math.floor((space - toCells(row).length) / 2)), row]);
     const shaft = dash.repeat(space - 1);
     line([left, back ? `│${head}${shaft}┤` : `├${shaft}${head}│`]);
   }
@@ -134,6 +136,3 @@ export function sequenceText({ sequence, lines }: ParseResult) {
     )
     .join("\n");
 }
-
-export const plain = (text: string) =>
-  text.replace(/[─╌│►◄┌┐└┘├┤┬]/g, (char) => PLAIN[char] ?? "+");

@@ -68,6 +68,14 @@ const FLOWCHARTS = {
       end
     end
     C --> D`,
+  "lines that would imply an extra edge": `flowchart TD
+    A --> C
+    A --> D
+    B --> C`,
+  "wide characters": `flowchart LR
+    A[日本語] -->|確認| B[🚀 Ship]
+    B --> C[Café 👩‍💻]
+    A --> D[한국어]`,
   "bottom up": PRESETS.flowchart.replace("TD", "BT"),
   "right to left": PRESETS.flowchart.replace("TD", "RL"),
 };
@@ -90,6 +98,12 @@ const SEQUENCES = {
     end
     Note right of D: Last one
     D-)E: fire and<br/>forget`,
+  "wide characters": `sequenceDiagram
+    participant A as 日本語
+    participant B as 🚀 Ship
+    A->>B: 確認 ✅
+    Note over A,B: 👩‍💻 한국어
+    B-->>A: ok`,
 };
 
 const STEPS = [
@@ -104,7 +118,9 @@ const opposite = (direction: number) => (direction + 2) % 4;
 function exits(char: string) {
   if (char === "╎") return 5;
   if (char === "╌") return 10;
-  if ("▲►▼◄ox".includes(char)) return 15;
+  if ("▲▼".includes(char)) return 5;
+  if ("►◄".includes(char)) return 10;
+  if ("ox".includes(char)) return 15;
   const masks = GLYPHS.map((glyphs) => glyphs.indexOf(char, 1));
   const mask = Math.max(...masks);
   return "│┃".includes(char) ? 5 : "─━".includes(char) ? 10 : Math.max(mask, 0);
@@ -125,6 +141,7 @@ function connections(text: string, nodes: string[], labels: string[]) {
         regions.set(`${column},${row}`, name);
   }
   const found = new Set<string>();
+  const arrows = new Set<string>();
   for (const [key, name] of regions) {
     const [x, y] = key.split(",").map(Number) as [number, number];
     const pending = STEPS.map(([dx, dy], direction) => ({
@@ -137,6 +154,9 @@ function connections(text: string, nodes: string[], labels: string[]) {
         exits(rows[at.y]?.[at.x] ?? " ") & (1 << opposite(at.direction)),
     );
     const seen = new Set<string>();
+    const leaving =
+      nodes.includes(name) &&
+      !pending.some((at) => rows[at.y]![at.x] === "▲►▼◄"[opposite(at.direction)]);
     for (const at of pending) {
       const id = `${at.x},${at.y},${at.direction}`;
       if (seen.has(id)) continue;
@@ -148,11 +168,14 @@ function connections(text: string, nodes: string[], labels: string[]) {
         const next = { x: at.x + dx, y: at.y + dy, direction };
         const region = regions.get(`${next.x},${next.y}`);
         if (!region) pending.push(next);
-        else if (direction !== opposite(at.direction)) found.add(`${name} → ${region}`);
+        else if (direction !== opposite(at.direction)) {
+          found.add(`${name} → ${region}`);
+          if (leaving && rows[at.y]![at.x] === "▲►▼◄"[direction]) arrows.add(`${name} → ${region}`);
+        }
       });
     }
   }
-  return found;
+  return { found, arrows };
 }
 
 function expectConnected(code: string) {
@@ -161,18 +184,22 @@ function expectConnected(code: string) {
   const text = flowchartText(result);
   expect(text).not.toContain("not drawn");
   const label = (id: string) => nodeById.get(id)!.label;
-  const found = connections(
+  const { found, arrows } = connections(
     text,
     nodes.map((node) => node.label),
     edges.flatMap((edge) => edge.label ?? []),
   );
+  const links = new Set<string>();
   for (const edge of edges) {
     const stops = [label(edge.source), edge.label, label(edge.target)].filter(Boolean);
     stops.slice(1).forEach((stop, i) => {
       const link = `${stops[i]} → ${stop}`;
+      links.add(link);
       expect(found.has(link), `${link} is not connected in\n${code}\n${text}`).toBe(true);
     });
   }
+  const extra = [...arrows].filter((link) => !links.has(link));
+  expect(extra, `lines suggest edges that do not exist in\n${code}\n${text}`).toEqual([]);
 }
 
 function randomFlowchart(seed: number) {
@@ -194,7 +221,7 @@ function randomFlowchart(seed: number) {
 }
 
 describe("flowchart text", () => {
-  const { "wrapped labels": _, ...traceable } = FLOWCHARTS;
+  const { "wrapped labels": _, "wide characters": __, ...traceable } = FLOWCHARTS;
 
   test.each(Object.entries(FLOWCHARTS))("%s looks the same", (_name, code) => {
     expect(`\n${flowchartText(parse(code))}\n`).toMatchSnapshot();
@@ -204,7 +231,7 @@ describe("flowchart text", () => {
     expectConnected(code);
   });
 
-  test.each(Array.from({ length: 50 }, (_, i) => i))(
+  test.each([...Array(50).keys(), 51, 393, 461, 543, 717])(
     "random graph %i connects every edge",
     (seed) => {
       expectConnected(randomFlowchart(seed));
@@ -212,8 +239,12 @@ describe("flowchart text", () => {
   );
 });
 
-test.failing("a crowded graph still leaves some edges undrawn", () => {
-  expectConnected(randomFlowchart(51));
+test("wide characters keep box borders aligned", () => {
+  const rows = flowchartText(
+    parse(`flowchart TD
+    A[日本語<br/>🚀 Ship<br/>👩‍💻 Café<br/>한국어]`),
+  ).split("\n");
+  expect(new Set(rows.map((row) => Bun.stringWidth(row))).size).toBe(1);
 });
 
 describe("sequence text", () => {
