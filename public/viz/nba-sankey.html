@@ -47,8 +47,10 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 24px;
-      height: 52px;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding-bottom: 8px;
+      flex: none;
       margin-bottom: 16px;
       border-bottom: 1px solid var(--dim);
     }
@@ -62,7 +64,19 @@
       border-radius: 6px;
       padding: 6px 4px;
       cursor: pointer;
-      max-width: 50%;
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+    }
+    #status:empty,
+    #clock:empty {
+      display: none;
+    }
+    #status {
+      overflow-wrap: anywhere;
+    }
+    button {
+      white-space: nowrap;
     }
     #status,
     #clock {
@@ -70,12 +84,12 @@
     }
     #clock {
       font-variant-numeric: tabular-nums;
-      min-width: 12em;
+      white-space: nowrap;
       text-align: right;
     }
     #tabs {
       display: flex;
-      align-self: stretch;
+      flex-wrap: wrap;
     }
     #tabs button {
       font: inherit;
@@ -83,9 +97,8 @@
       background: none;
       border: 0;
       border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-      padding: 0 16px;
       cursor: pointer;
+      padding: 8px 12px;
     }
     #tabs button:hover {
       color: var(--ink);
@@ -106,8 +119,8 @@
       background: none;
       border: 1px solid var(--ink2);
       border-radius: 6px;
-      padding: 6px 14px;
       cursor: pointer;
+      padding: 6px 14px;
     }
     .num {
       fill: var(--ink2);
@@ -164,10 +177,7 @@
         padding: 8px 12px 12px;
       }
       .controls {
-        flex-wrap: wrap;
-        gap: 8px 12px;
-        height: auto;
-        padding-bottom: 8px;
+        column-gap: 12px;
         margin-bottom: 8px;
       }
       select {
@@ -176,9 +186,8 @@
         flex: 1 1 100%;
         min-width: 0;
       }
-      /* row 1: game picker; row 2: tabs with Replay/Stop inline; row 3: status, clock */
       #tabs {
-        flex: 1 1 0;
+        flex: 1 1 auto;
         order: 1;
       }
       #replay,
@@ -205,7 +214,6 @@
         flex: 1 1 100%;
       }
       #clock {
-        min-width: 0;
         text-align: left;
       }
       #replay {
