@@ -1,12 +1,17 @@
 import { getCollection } from "astro:content";
 import { lastCommit } from "./github.js";
 
+const lastCommitAt = (github) => {
+  const [repo, path] = new URL(github).pathname.slice(1).split("/tree/main/");
+  return lastCommit(repo, path);
+};
+
 export const projects = await Promise.all(
   (await getCollection("projects")).map(async ({ id, data }) => ({
     ...data,
     id,
     href: data.site,
-    commit: await lastCommit(new URL(data.github).pathname.slice(1)),
+    commit: await lastCommitAt(data.github),
   }))
 );
 

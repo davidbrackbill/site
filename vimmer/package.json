@@ -9,15 +9,16 @@
     "mermaid",
     "visimer"
   ],
-  "homepage": "https://github.com/davidbrackbill/vimmer",
+  "homepage": "https://github.com/davidbrackbill/site/tree/main/vimmer",
   "bugs": {
-    "url": "https://github.com/davidbrackbill/vimmer/issues"
+    "url": "https://github.com/davidbrackbill/site/issues"
   },
   "license": "MIT",
   "author": "David Brackbill (https://github.com/davidbrackbill)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/davidbrackbill/vimmer.git"
+    "url": "git+https://github.com/davidbrackbill/site.git",
+    "directory": "vimmer"
   },
   "type": "module",
   "scripts": {
