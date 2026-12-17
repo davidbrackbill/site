@@ -9,7 +9,6 @@ import { createTransfer } from "./transfer.ts";
 const URL_DELAY = 400;
 const COPIED_DELAY = 1400;
 const KEYS_SETTING = "vimmer-keys";
-const SHORTCUTS: Record<string, string> = { "Zoom out": "-", "Zoom in": "+", "Fit diagram": "z" };
 
 function saved(name: string) {
   try {
@@ -37,13 +36,13 @@ export function mountPlayground(root: HTMLElement) {
 
   const controls = find(".mw-zoom-controls");
   controls.prepend(find<HTMLTemplateElement>("#canvas-controls").content.cloneNode(true));
+  for (const title of ["Zoom out", "Zoom in"]) find(`[title="${title}"]`).remove();
   const help = find("#toggle-keys");
   controls.append(help);
-  for (const button of controls.querySelectorAll<HTMLButtonElement>("button[title]")) {
-    button.setAttribute("aria-label", button.title);
-    button.setAttribute("aria-keyshortcuts", SHORTCUTS[button.title] ?? "");
-    button.removeAttribute("title");
-  }
+  const fit = find('[title="Fit diagram"]');
+  fit.ariaLabel = fit.title;
+  fit.setAttribute("aria-keyshortcuts", "z");
+  fit.removeAttribute("title");
   for (const type of ["pointerdown", "click", "wheel"] as const) {
     on(controls, type, (event) => event.stopPropagation());
   }
