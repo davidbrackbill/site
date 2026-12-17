@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>vimmer</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
+    <link rel="stylesheet" href="./vimmer.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <a
+          class="logo"
+          href="https://visimer.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Visimer (opens in a new tab)"
+          aria-label="Visimer (opens in a new tab)"
+        >
+          <svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true">
+            <path d="M10 32h10" stroke="var(--base0b)" stroke-width="5" />
+            <circle cx="7.5" cy="32" r="5" fill="var(--base0b)" />
+            <rect
+              x="20"
+              y="13"
+              width="39.5"
+              height="38"
+              rx="8"
+              stroke="var(--base0b)"
+              stroke-width="5"
+            />
+            <path
+              d="m28 28 5.7 8.5 5.7-8.5m9.6-3v14"
+              stroke="currentColor"
+              stroke-width="4.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </a>
+        <h1>
+          <a
+            href="https://github.com/davidbrackbill/site/tree/main/vimmer"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="vimmer on GitHub (opens in a new tab)"
+          >
+            vimmer
+          </a>
+        </h1>
+      </header>
+      <div class="toolbar">
+        <button type="button" class="control primary" id="share">
+          <span class="idle">↗ Share</span><span class="done">Link copied</span>
+        </button>
+        <button
+          type="button"
+          class="control primary"
+          id="samples"
+          aria-label="Choose a sample diagram"
+          popovertarget="samples-menu"
+        >
+          ▾
+        </button>
+        <div id="samples-menu" role="group" aria-label="Sample diagrams" popover>
+          <button type="button" class="control" data-sample="flowchart">Flowchart</button>
+          <button type="button" class="control" data-sample="sequence">Sequence</button>
+        </div>
+      </div>
+      <template id="canvas-controls">
+        <button
+          type="button"
+          class="mw-zoom-btn"
+          id="copy-ascii"
+          aria-label="Copy ASCII graph"
+          aria-describedby="ascii-preview"
+        >
+          <span class="idle">A</span><span class="done" aria-label="Copied">✓</span>
+        </button>
+        <pre id="ascii-preview" role="tooltip" dir="ltr"></pre>
+        <button
+          type="button"
+          class="mw-zoom-btn"
+          id="copy"
+          aria-label="Copy Mermaid"
+          aria-describedby="mermaid-preview"
+        >
+          <svg
+            class="idle"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <rect x="8" y="8" width="13" height="13" rx="2" />
+            <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1" />
+          </svg>
+          <span class="done" aria-label="Copied">✓</span>
+        </button>
+        <pre id="mermaid-preview" role="tooltip" dir="ltr"></pre>
+        <button type="button" class="mw-zoom-btn" id="paste" aria-label="Paste Mermaid">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <rect x="8" y="2" width="8" height="5" rx="1.5" />
+            <path
+              d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8M8 16h6"
+            />
+          </svg>
+        </button>
+        <button type="button" class="mw-zoom-btn" id="direction" aria-label="Switch orientation">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="m17 7-3 7-7 3 3-7Z" />
+            <path d="m17 7-3 7-4-4Z" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="mw-zoom-btn"
+          id="toggle-keys"
+          aria-pressed="false"
+          aria-label="Keybindings"
+          aria-keyshortcuts="?"
+        >
+          ?
+        </button>
+      </template>
+      <dialog id="transfer" aria-labelledby="transfer-title">
+        <form method="dialog">
+          <label id="transfer-title" for="mermaid-text">Copy Mermaid</label>
+          <textarea id="mermaid-text" rows="10" spellcheck="false" autofocus readonly></textarea>
+          <div id="paste-notice" role="alert"></div>
+          <div class="transfer-actions">
+            <button type="submit" class="control" id="dismiss-transfer">Done</button>
+            <button type="submit" class="control primary" id="import" hidden>Load diagram</button>
+          </div>
+        </form>
+      </dialog>
+      <main>
+        <div id="canvas" aria-label="Diagram"></div>
+        <aside id="keys" aria-label="Keybindings" hidden></aside>
+        <label id="search" hidden>
+          /<input aria-label="Search diagram" autocomplete="off" spellcheck="false" />
+        </label>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -14,7 +14,13 @@ const formatDate = (iso) =>
   });
 
 export const lastCommit = async (repo, path) => {
-  const query = new URLSearchParams({ per_page: "1", ...(path && { path }) });
+  const query = new URLSearchParams({
+    per_page: "1",
+    ...(path && { path }),
+    ...(repo === process.env.GITHUB_REPOSITORY && {
+      sha: process.env.GITHUB_SHA,
+    }),
+  });
   const response = await fetch(
     `https://api.github.com/repos/${repo}/commits?${query}`,
     { headers: githubHeaders }

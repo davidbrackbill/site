@@ -1,0 +1,52 @@
+{
+  "name": "@davidbrackbill/vimmer",
+  "version": "0.1.0",
+  "description": "A keyboard-first visual editor for Mermaid flowcharts.",
+  "keywords": [
+    "diagram",
+    "flowchart",
+    "keyboard",
+    "mermaid",
+    "visimer"
+  ],
+  "homepage": "https://github.com/davidbrackbill/site/tree/main/vimmer",
+  "bugs": {
+    "url": "https://github.com/davidbrackbill/site/issues"
+  },
+  "license": "MIT",
+  "author": "David Brackbill (https://github.com/davidbrackbill)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidbrackbill/site.git",
+    "directory": "vimmer"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "web": "bun src/index.html",
+    "web:build": "bun scripts/build.ts",
+    "typecheck": "tsc --noEmit && tsc -p src --noEmit",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix && oxfmt",
+    "check": "oxfmt --check && oxlint && bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "@visimer/core": "1.2.0",
+    "@visimer/dom": "1.2.0",
+    "dagre-d3-es": "7.0.14",
+    "mermaid": "^11",
+    "string-width": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "oxc-parser": "^0.161.0",
+    "oxfmt": "^0.71.0",
+    "oxlint": "^1.86.0",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  }
+}

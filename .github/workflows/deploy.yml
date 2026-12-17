@@ -25,6 +25,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile && bun run check
+        working-directory: vimmer
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
         env:
