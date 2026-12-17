@@ -472,8 +472,8 @@ pre[role="tooltip"] {
   bottom: 100%;
   right: 0;
   width: max-content;
-  max-width: min(42rem, 100cqw - 24px);
-  max-height: min(60svh, 100svh - 90px);
+  max-width: calc(100cqw - 24px);
+  max-height: calc(100svh - 90px);
   overflow: auto;
   margin: 0;
   padding: 14px;
