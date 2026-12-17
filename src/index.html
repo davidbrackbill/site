@@ -80,6 +80,16 @@
         <button
           type="button"
           class="mw-zoom-btn"
+          id="copy-ascii"
+          aria-label="Copy ASCII graph"
+          aria-describedby="ascii-preview"
+        >
+          <span class="idle">A</span><span class="done" aria-label="Copied">✓</span>
+        </button>
+        <pre id="ascii-preview" role="tooltip" dir="ltr"></pre>
+        <button
+          type="button"
+          class="mw-zoom-btn"
           id="copy"
           aria-label="Copy Mermaid"
           aria-describedby="mermaid-preview"

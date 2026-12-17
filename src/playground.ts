@@ -1,4 +1,4 @@
-import { asciiText, mountAscii } from "./ascii/preview.ts";
+import { asciiText } from "./ascii/index.ts";
 import { toggleDirection } from "./diagrams.ts";
 import { isTyping, listen, take } from "./dom.ts";
 import { mountEditor } from "./editor.ts";
@@ -37,7 +37,6 @@ export function mountPlayground(root: HTMLElement) {
 
   const controls = find(".mw-zoom-controls");
   controls.prepend(find<HTMLTemplateElement>("#canvas-controls").content.cloneNode(true));
-  mountAscii(controls, editor);
   const help = find("#toggle-keys");
   controls.append(help);
   for (const button of controls.querySelectorAll<HTMLButtonElement>("button[title]")) {
@@ -131,7 +130,11 @@ export function mountPlayground(root: HTMLElement) {
     });
   }
   copies("#copy", "Copy Mermaid", () => editor.source);
-  copies("#copy-ascii", "Copy ASCII graph", () => asciiText(editor.result));
+  const ascii = () => asciiText(editor.result);
+  const previewAscii = () => (find("#ascii-preview").textContent = ascii());
+  on(find("#copy-ascii"), "pointerenter", previewAscii);
+  on(find("#copy-ascii"), "focus", previewAscii);
+  copies("#copy-ascii", "Copy ASCII graph", ascii);
   copies("#share", "Copy link", () => {
     writeUrl();
     return location.href;

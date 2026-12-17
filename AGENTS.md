@@ -24,6 +24,10 @@ doesn't.
 - `src/transfer.ts` runs the paste and copy dialog.
 - `src/playground.ts` manages controls, sharing and the URL fragment.
   The copy button previews Mermaid source.
+- `src/ascii/` turns a parse result into box-drawing text for the Copy ASCII
+  graph button and has no DOM code. `flowchart.ts` places boxes with Dagre, then
+  routes lines on a character grid. Lines only merge when every source in the
+  bundle connects to every target. `cells.ts` maps text to terminal columns.
 - `src/vimmer.css` defines the colours. `src/theme.ts` passes them to Mermaid
   when the page loads, so reload after changing one.
 - The theme, samples, share format and logo derive from Visimer's playground.

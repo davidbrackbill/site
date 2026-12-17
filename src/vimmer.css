@@ -460,9 +460,6 @@ main {
 #canvas .mw-zoom-btn {
   flex-grow: 1;
 }
-#ascii-preview::before {
-  content: "Copy ASCII graph";
-}
 pre[role="tooltip"]::before {
   content: "Copy Mermaid";
   display: block;
@@ -487,6 +484,14 @@ pre[role="tooltip"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   box-shadow: var(--shadow);
+}
+#ascii-preview {
+  min-width: 100%;
+  line-height: 1.2;
+  white-space: pre;
+}
+#ascii-preview::before {
+  content: "Copy ASCII graph";
 }
 [aria-describedby]:focus-visible + pre[role="tooltip"] {
   display: block;
