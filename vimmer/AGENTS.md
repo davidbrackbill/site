@@ -5,7 +5,7 @@ doesn't.
 
 ## Layout
 
-- `src/keys.ts` handles Vim commands.
+- `src/keys.ts` defines Vim commands together with their hints.
 - `src/diagrams.ts` maps flowcharts and sequences to nodes and links.
 - `src/document.ts` keeps one diagram per revision and groups compound edits
   into one undo step. Visimer Core 1.2.0 needs a trailing newline during
@@ -18,9 +18,8 @@ doesn't.
 - `src/search.ts` matches text and `src/search-box.ts` runs the search box.
 - `src/actions.ts` picks letters for Visimer's node and link actions and runs
   them after Space. Visimer's own floating palette never shows.
-- `src/hints.ts` lists the keys that work in the current state and
-  `src/which-key.ts` draws them and presses the one you click. Add a hint when
-  adding a key to `src/keys.ts`.
+- `src/hints.ts` defines hint types and label and search hints.
+  `src/which-key.ts` draws the panel and sends clicks to the command handlers.
 - `src/transfer.ts` runs the paste and copy dialog.
 - `src/playground.ts` manages controls, sharing and the URL fragment.
   The copy button previews Mermaid source.

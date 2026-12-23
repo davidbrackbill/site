@@ -22,7 +22,10 @@ const CHOICE_KEYS = [..."abcdefghijklmnopqrstuvwxyz1234567890"];
 export function actionKeys(titles: string[]): string[] {
   const taken = new Set(titles.map((t) => PREFERRED[t]));
   const spare = CHOICE_KEYS.filter((k) => !taken.has(k));
-  return titles.map((t) => PREFERRED[t] ?? spare.shift() ?? "");
+  return titles.map((t) => {
+    const key = PREFERRED[t];
+    return key && taken.delete(key) ? key : (spare.shift() ?? "");
+  });
 }
 
 const EDITING = ["Edit text", "Rename"];
@@ -37,6 +40,19 @@ export function arrange(actions: PopoverAction[]): PopoverAction[] {
   );
   const title = "Line style";
   return [{ title, icon: actions[0]?.icon, panel: { title, sections } }, ...rest];
+}
+
+export function editorActions(
+  items: PopoverAction[],
+  remove: () => void,
+  reverse: (run: () => void) => void,
+) {
+  return items.map((item) => {
+    if (item.title === "Delete") return { ...item, onClick: remove };
+    const run = item.onClick;
+    if (item.title === "Reverse direction" && run) return { ...item, onClick: () => reverse(run) };
+    return item;
+  });
 }
 
 export function createActions(current: () => PopoverAction[]) {

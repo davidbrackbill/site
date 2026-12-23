@@ -1,5 +1,5 @@
 import type { MermaidConfig } from "mermaid";
-import { arrange, createActions } from "./actions.ts";
+import { arrange, createActions, editorActions } from "./actions.ts";
 import { Canvas, ENTITY } from "./canvas.ts";
 import { Editor, toMermaid } from "./document.ts";
 import { listen, take } from "./dom.ts";
@@ -51,8 +51,7 @@ export function mountEditor(
   const actions = createActions(() => {
     const [id, ...others] = editor.selection;
     if (!id || others.length) return [];
-    const onClick = () => void keys.press("d");
-    const found = view.actions(id).map((a) => (a.title === "Delete" ? { ...a, onClick } : a));
+    const found = editorActions(view.actions(id), () => void keys.press("d"), reverse);
     return editor.diagram ? arrange(found) : found;
   });
   editor.on("selectionChange", actions.reset);
@@ -65,9 +64,8 @@ export function mountEditor(
     const choosing = actions.active;
     return actions.hints() ?? { ...keys.hints(search.active), palette, choosing };
   }
-  const updateHints = createWhichKey(keyPanel, canvas, currentHints, signal);
-  let pending: Press | undefined;
-  let typed = "";
+  const updateHints = createWhichKey(keyPanel, clickHint, currentHints, signal);
+  let pending: (Press & { typed: string }) | undefined;
 
   function markSelection() {
     if (keys.visual) canvas.dataset.mode = "VISUAL · " + editor.selection.length;
@@ -92,20 +90,15 @@ export function mountEditor(
     pending = undefined;
     if (ok && press) {
       view.editLabel(press);
-      if (typed) document.execCommand("insertText", false, typed);
+      if (press.typed) document.execCommand("insertText", false, press.typed);
     }
-    typed = "";
   });
 
-  function redraw(before: string) {
-    if (editor.code !== before) void view.render();
-  }
-
-  function act(key: string) {
+  function reverse(run: () => void) {
     const index = editor.diagram?.links.findIndex((l) => l.id === editor.selection[0]) ?? -1;
-    actions.press(key);
+    run();
     const reversed = !editor.selection.length && editor.diagram?.links[index];
-    if (key === "r" && reversed) editor.setSelection([reversed.id], "canvas");
+    if (reversed) editor.setSelection([reversed.id], "canvas");
   }
 
   function prepareOverlayLabel(target: EventTarget | null) {
@@ -135,34 +128,46 @@ export function mountEditor(
     if (e.metaKey || e.altKey || (e.ctrlKey && !redo)) return;
     if (pending) {
       take(e);
-      if (e.key.length === 1 && !e.ctrlKey) typed += e.key;
+      if (e.key.length === 1 && !e.ctrlKey) pending.typed += e.key;
       return;
     }
     if (e.key === "Tab" || e.key === "Shift") return;
-    const acting = actions.active;
-    if (acting || (e.key === " " && !keys.visual && actions.open())) {
-      take(e);
-      const before = editor.code;
-      if (acting) act(e.key);
-      redraw(before);
+    if (dispatch(redo ? "ctrl+r" : e.key)) take(e);
+  }
+
+  function clickHint(key: string, palette: boolean) {
+    if (!searchBar.hidden) return search.press(key);
+    if (document.activeElement?.matches("[contenteditable]")) {
+      if (key === "⇧Enter") document.execCommand("insertLineBreak");
+      else view.focus();
       return;
     }
-    if (["/", "n", "N"].includes(e.key) && editor.diagram) {
-      take(e);
-      if (e.key === "/") search.open();
-      else search.repeat(e.key === "N");
-      return;
-    }
+    if (pending) return;
+    if (palette && !actions.active && !actions.open()) return;
+    dispatch(key);
+  }
+
+  function dispatch(key: string) {
     const before = editor.code;
-    const press = keys.press(redo ? "ctrl+r" : e.key);
-    if (!press) return;
-    take(e);
+    if (actions.active) actions.press(key);
+    else if (key === " " && !keys.visual) return actions.open();
+    else {
+      const press = keys.press(key, search.active);
+      if (!press) return false;
+      apply(press, before);
+    }
     markSelection();
+    if (editor.code !== before) void view.render();
+    return true;
+  }
+
+  function apply(press: Press, before: string) {
+    if (press.search === "/") return search.open();
+    if (press.search) return search.repeat(press.search === "N");
     if (press.zoom === "fit") view.fitView();
     else if (press.zoom) view.zoomBy(press.zoom === "in" ? ZOOM_STEP : 1 / ZOOM_STEP);
     if (press.edit && editor.code === before) view.editLabel(press);
-    else pending = press.edit ? press : undefined;
-    redraw(before);
+    else if (press.edit) pending = { ...press, typed: "" };
   }
   const on = listen(signal, true);
   on(canvas, "keydown", onCanvasKey);

@@ -35,19 +35,14 @@ export function createSearch(
     show();
   }
 
-  function onKey(e: KeyboardEvent) {
-    if (e.isComposing) return;
-    const next = e.key === "ArrowDown" || (e.ctrlKey && e.key === "n");
-    const previous = e.key === "ArrowUp" || (e.ctrlKey && e.key === "p");
-    if (!next && !previous && e.key !== "Enter" && e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (next || previous) {
+  function press(key: string) {
+    const next = key === "ArrowDown";
+    if (next || key === "ArrowUp") {
       if (!found.length) return;
       index = (index + (next ? 1 : found.length - 1)) % found.length;
       return show();
     }
-    if (e.key === "Escape") {
+    if (key === "Escape") {
       found = [];
       show();
     } else if (found.length) query = input.value;
@@ -57,10 +52,19 @@ export function createSearch(
 
   const on = listen(signal);
   on(input, "input", update);
-  on(input, "keydown", onKey);
+  on(input, "keydown", (e) => {
+    if (e.isComposing) return;
+    const key =
+      e.ctrlKey && e.key === "n" ? "ArrowDown" : e.ctrlKey && e.key === "p" ? "ArrowUp" : e.key;
+    if (!["ArrowDown", "ArrowUp", "Escape", "Enter"].includes(key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    press(key);
+  });
   on(input, "blur", () => (bar.hidden = true));
 
   return {
+    press,
     get active() {
       return query !== "";
     },

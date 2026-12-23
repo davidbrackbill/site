@@ -87,7 +87,6 @@ function flow({ nodes: items, edges }: FlowGraph): Diagram {
     back: (id) => linkById.get(id)?.source ?? parents.get(id),
     connect: wire,
     add(scratch, place, selected) {
-      if (place !== "alone" && selected && linkById.has(selected)) return;
       const id = created(scratch, { type: "addNode", label: "New" });
       if (!id || !selected || !nodeById.has(selected)) return id;
       const parent = parents.get(selected);
@@ -139,11 +138,9 @@ function sequence({ participants, events }: SequenceGraph): Diagram {
     },
     connect: message,
     add(scratch, place, selected) {
-      if (place === "sibling") return;
       if (place === "alone" || !selected) return created(scratch, { type: "seq.addParticipant" });
       const link = linkById.get(selected);
       if (!link) {
-        if (place === "before") return;
         return created(scratch, message(selected, neighbor(selected)));
       }
       const { source, target, lineIndex } = link;

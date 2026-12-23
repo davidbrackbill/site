@@ -59,30 +59,42 @@ export class Editor extends MermaidWysiwygEditor {
     super.setCode(toVisimer(code), origin);
   }
 
+  private transaction<T>(
+    change: (draft: MermaidWysiwygEditor) => T,
+    deletion?: { origin: Parameters<Editor["setCode"]>[1] },
+  ) {
+    const pad = deletion && !this.code.endsWith("\n");
+    const draft = new MermaidWysiwygEditor({ code: pad ? this.code + "\n" : this.code });
+    const result = change(draft);
+    const code = pad ? draft.code.replace(/\n$/, "") : draft.code;
+    if (code !== this.code) this.setCode(code, deletion?.origin ?? "canvas");
+    return result;
+  }
+
   add(place: Place, selected?: string) {
-    const scratch = new MermaidWysiwygEditor({ code: this.code });
-    const created = this.diagram?.add(scratch, place, selected);
-    if (created) {
-      this.setCode(scratch.code, "canvas");
-      this.setSelection([created], "canvas");
-    }
+    const created = this.transaction((draft) => this.diagram?.add(draft, place, selected));
+    if (created) this.setSelection([created], "canvas");
     return created;
   }
 
   override deleteEntities(
     ...[ids, origin = "canvas"]: Parameters<MermaidWysiwygEditor["deleteEntities"]>
   ) {
-    const ended = this.code.endsWith("\n");
-    const scratch = new MermaidWysiwygEditor({ code: ended ? this.code : `${this.code}\n` });
-    const position = (id: string) => {
-      if (id.startsWith("event:")) return Number(id.slice(6));
-      if (id.startsWith("edge:")) return Number(id.split("#").at(-1));
-      return -1;
-    };
-    scratch.deleteEntities(ids.toSorted((a, b) => position(b) - position(a)));
-    const graph = this.result.flowchart;
-    const removed = new Set(ids.filter((id) => id.startsWith("node:")).map((id) => id.slice(5)));
-    if (graph && removed.size) splice(graph.edges, removed, scratch);
-    this.setCode(ended ? scratch.code : scratch.code.replace(/\n$/, ""), origin);
+    this.transaction(
+      (scratch) => {
+        const position = (id: string) => {
+          if (id.startsWith("event:")) return Number(id.slice(6));
+          if (id.startsWith("edge:")) return Number(id.split("#").at(-1));
+          return -1;
+        };
+        scratch.deleteEntities(ids.toSorted((a, b) => position(b) - position(a)));
+        const graph = this.result.flowchart;
+        const removed = new Set(
+          ids.filter((id) => id.startsWith("node:")).map((id) => id.slice(5)),
+        );
+        if (graph && removed.size) splice(graph.edges, removed, scratch);
+      },
+      { origin },
+    );
   }
 }
