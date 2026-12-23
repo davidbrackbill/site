@@ -9,7 +9,7 @@ const { commit } = projects.find((project) => project.github === github);
 
 <Base title={`${title} | David Brackbill`} description={description}>
   <PageTitle title={title} />
-  <div class="prose project">
+  <div class="prose">
     <p>{description}</p>
     <p>
       <a href={site}>{title}</a> · <a href={github}>GitHub</a> · Last commit{" "}
@@ -18,12 +18,3 @@ const { commit } = projects.find((project) => project.github === github);
     <slot />
   </div>
 </Base>
-
-<style is:global>
-  .project {
-    max-width: 625px;
-    margin: 0 auto;
-    padding: 0 1rem;
-    text-align: center;
-  }
-</style>

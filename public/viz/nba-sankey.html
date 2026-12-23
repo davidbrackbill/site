@@ -6,19 +6,22 @@
   <title>NBA assist flows</title>
   <style>
     :root {
-      --bg: #f9f9f9;
-      --surface: #fff;
-      --ink: #191919;
-      --ink2: #666;
-      --dim: #c4c4c4;
+      color-scheme: light dark;
+      --bg: #faf6ed;
+      --ink: #463e36;
+      --strong: #272119;
+      --muted: #685a4b;
+      --rule: #ddd4c3;
+      --accent: #934324;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0b0b0b;
-        --surface: #191919;
-        --ink: #efefef;
-        --ink2: #9c9c9c;
-        --dim: #444;
+        --bg: #171717;
+        --ink: #c8c8c8;
+        --strong: #f7f7f7;
+        --muted: #a2a2a2;
+        --rule: #353535;
+        --accent: #f1a48c;
       }
     }
     html,
@@ -36,7 +39,6 @@
       box-sizing: border-box;
     }
     .card {
-      background: var(--surface);
       height: 100%;
       box-sizing: border-box;
       padding: 8px 32px 20px;
@@ -52,14 +54,14 @@
       padding-bottom: 8px;
       flex: none;
       margin-bottom: 16px;
-      border-bottom: 1px solid var(--dim);
+      border-bottom: 1px solid var(--rule);
     }
     select {
       font: inherit;
       font-size: 20px;
       font-weight: 600;
-      color: var(--ink);
-      background: var(--surface);
+      color: var(--strong);
+      background: var(--bg);
       border: 0;
       border-radius: 6px;
       padding: 6px 4px;
@@ -80,7 +82,7 @@
     }
     #status,
     #clock {
-      color: var(--ink2);
+      color: var(--muted);
     }
     #clock {
       font-variant-numeric: tabular-nums;
@@ -93,7 +95,7 @@
     }
     #tabs button {
       font: inherit;
-      color: var(--ink2);
+      color: var(--muted);
       background: none;
       border: 0;
       border-bottom: 2px solid transparent;
@@ -105,7 +107,7 @@
     }
     #tabs button.on {
       color: var(--ink);
-      border-bottom-color: var(--ink);
+      border-bottom-color: var(--accent);
       font-weight: 600;
     }
     #replay {
@@ -117,21 +119,21 @@
       font: inherit;
       color: var(--ink);
       background: none;
-      border: 1px solid var(--ink2);
+      border: 1px solid var(--muted);
       border-radius: 6px;
       cursor: pointer;
       padding: 6px 14px;
     }
     .num {
-      fill: var(--ink2);
+      fill: var(--muted);
       font-weight: 400;
     }
     .grid {
-      stroke: var(--dim);
+      stroke: var(--rule);
       stroke-width: 1;
     }
     .tick {
-      fill: var(--ink2);
+      fill: var(--muted);
       font-size: 11px;
     }
     svg {
@@ -146,7 +148,7 @@
       transition: fill-opacity 0.1s;
     }
     .flow.dim {
-      fill: var(--dim);
+      fill: var(--rule);
       fill-opacity: 0.3;
     }
     text {
@@ -154,7 +156,7 @@
       pointer-events: none;
     }
     .col {
-      fill: var(--ink2);
+      fill: var(--muted);
       font-size: 12px;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -163,7 +165,7 @@
       position: fixed;
       pointer-events: none;
       background: var(--ink);
-      color: var(--surface);
+      color: var(--bg);
       padding: 6px 10px;
       border-radius: 6px;
       font-size: 13px;

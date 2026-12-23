@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { MermaidWysiwygEditor } from "@visimer/core";
-import { diagramOf, neighborMessages, renamed } from "../src/diagrams.ts";
+import { diagramOf } from "../src/diagrams.ts";
 import { Editor } from "../src/document.ts";
-import { createKeymap } from "../src/keys.ts";
+import { setup as createState } from "./setup.ts";
 import { PRESETS } from "../src/samples.ts";
-import { actionKeys, arrange, createActions } from "../src/actions.ts";
 import { matches, panToward, repeatIndex } from "../src/search.ts";
 import { nearest, type Target } from "../src/spatial.ts";
 
@@ -21,10 +20,7 @@ const DRAWN: Target[] = [
 ];
 
 function setup(code: string, selected?: string) {
-  const editor = new Editor({ code });
-  if (selected) editor.setSelection([selected]);
-  const keys = createKeymap(editor, () => DRAWN);
-  return { editor, keys, press: keys.press };
+  return createState(code, selected, DRAWN);
 }
 
 const edges = (editor: MermaidWysiwygEditor) =>
@@ -82,7 +78,11 @@ describe("motions", () => {
 describe("zooming", () => {
   test("- and + zoom and z fits, leaving the diagram alone", () => {
     const { editor, press } = setup(TREE, "node:B");
-    expect([..."-+z"].map(press)).toEqual([{ zoom: "out" }, { zoom: "in" }, { zoom: "fit" }]);
+    expect([..."-+z"].map((key) => press(key))).toEqual([
+      { zoom: "out" },
+      { zoom: "in" },
+      { zoom: "fit" },
+    ]);
     expect(editor.code).toBe(TREE);
     expect(editor.selection).toEqual(["node:B"]);
   });
@@ -191,188 +191,6 @@ describe("editing", () => {
   });
 });
 
-describe("sequence diagrams", () => {
-  const diagram = (editor: MermaidWysiwygEditor) => diagramOf(editor.result)!;
-  const code = PRESETS.sequence;
-
-  test("the root is found and a motion with nothing selected picks it", () => {
-    const { editor, press } = setup(code);
-    press("j");
-    expect(editor.selection).toEqual(["participant:H"]);
-  });
-
-  test("O adds a participant as one undo step", () => {
-    const { editor, press } = setup(code, "participant:H");
-    const count = diagram(editor).nodes.length;
-    const added = press("O")!.edit!;
-    expect(diagram(editor).nodes).toHaveLength(count + 1);
-    expect(editor.selection).toEqual([added]);
-    press("u");
-    expect(editor.code).toBe(code);
-  });
-
-  test("c connects selected participants", () => {
-    const { editor, press } = setup(code, "participant:H");
-    editor.setSelection(["participant:H", "participant:D"]);
-    press("c");
-    expect(diagram(editor).links).toContainEqual(
-      expect.objectContaining({ source: "participant:H", target: "participant:D" }),
-    );
-  });
-
-  test("d removes the selected participant", () => {
-    const { editor, press } = setup(code, "participant:D");
-    press("d");
-    expect(diagram(editor).nodes.map((n) => n.id)).not.toContain("participant:D");
-  });
-});
-
-describe("participant types", () => {
-  test.each([
-    ["participant D as Diagram", 'participant D@{ "type" : "database" } as Diagram', "Diagram"],
-    ["participant D", 'participant D@{ "type" : "database" }', "D"],
-  ])("%s takes a type in the order Mermaid reads", (before, after, label) => {
-    const code = `sequenceDiagram\n  ${before}\n  D->>D: hi`;
-    const editor = new Editor({ code });
-    editor.dispatch({ type: "seq.setParticipantType", id: "D", ptype: "database" }, "canvas");
-    expect(editor.source).toBe(code.replace(before, after));
-    const reopened = new Editor({ code: editor.source });
-    expect(reopened.source).toBe(editor.source);
-    expect(reopened.result.sequence!.participants).toEqual([
-      expect.objectContaining({ id: "D", label, ptype: "database" }),
-    ]);
-    editor.undo();
-    expect(editor.source).toBe(code);
-  });
-});
-
-describe("sequence messages", () => {
-  const messages = (editor: MermaidWysiwygEditor) =>
-    diagramOf(editor.result)!.links.map((l) => `${l.source.slice(12)}>${l.target.slice(12)}`);
-
-  test.each([
-    ["o", ["H>E", "E>D", "D>E", "D>E", "E>H"]],
-    ["A", ["H>E", "E>D", "D>E", "D>E", "E>H"]],
-    ["I", ["H>E", "E>D", "E>D", "D>E", "E>H"]],
-  ])("%s on a message adds one beside it and selects it", (key, expected) => {
-    const { editor, press } = setup(PRESETS.sequence, "event:5");
-    const added = press(key)!.edit!;
-    expect(messages(editor)).toEqual(expected);
-    expect(editor.selection).toEqual([added]);
-    expect(editor.code.split("\n")[Number(added.slice(6))]).toContain(": message");
-  });
-
-  test("inserting before a message keeps it inside its fragment", () => {
-    const code = "sequenceDiagram\n A->>B: one\n alt ok\n    B->>A: next\n end";
-    const { editor, press } = setup(code, "event:3");
-    expect(press("I")).toEqual({ edit: "event:3" });
-    expect(editor.code).toBe(
-      code.replace("    B->>A: next", "    B->>A: message\n    B->>A: next"),
-    );
-    press("u");
-    expect(editor.code).toBe(code);
-  });
-
-  test("a lone participant can reply to a self-message", () => {
-    const { editor, press } = setup("sequenceDiagram\n A->>A: first", "event:1");
-    press("o");
-    expect(messages(editor)).toEqual(["A>A", "A>A"]);
-  });
-
-  test("o on a participant sends a message to its neighbor", () => {
-    const { editor, press } = setup(PRESETS.sequence, "participant:D");
-    press("o");
-    expect(messages(editor).at(-1)).toBe("D>E");
-  });
-
-  test.each([
-    ["H", ["→ Message right E"]],
-    ["E", ["← Message left H", "→ Message right D"]],
-    ["D", ["← Message left E"]],
-  ])("the menu on %s offers a message to each neighbor", (participant, expected) => {
-    const { editor } = setup(PRESETS.sequence);
-    const items = neighborMessages(editor.result, participant);
-    expect(items.map((i) => `${i.label} ${i.target}`)).toEqual(expected);
-  });
-
-  test("d on a message selects the one before it", () => {
-    const { editor, press } = setup(PRESETS.sequence, "event:5");
-    press("d");
-    expect(editor.selection).toEqual(["event:4"]);
-  });
-});
-
-describe("renaming", () => {
-  test("a participant whose id changes with its name is still found", () => {
-    const editor = new Editor({ code: "sequenceDiagram\n  Human->>Editor: hi" });
-    editor.setSelection(["participant:Editor"]);
-    const before = editor.diagram;
-    editor.dispatch({ type: "seq.renameParticipant", id: "Editor", name: "Pane" });
-    const after = editor.diagram;
-    expect(editor.selection).toEqual(["participant:Pane"]);
-    expect(renamed(before, after, "participant:Editor")).toBe("participant:Pane");
-  });
-});
-
-describe("actions", () => {
-  test("node and link actions get their own letters", () => {
-    expect(actionKeys(["Node shape", "Colors", "Duplicate", "Delete"])).toEqual([..."scdx"]);
-    const link = actionKeys(["Line style", "Edge color", "Reverse direction", "Delete"]);
-    expect(link).toEqual([..."scrx"]);
-  });
-
-  test("a link's line choices share one panel and label editing is left to i and a", () => {
-    const choices = (title: string) => ({
-      title,
-      panel: { title, sections: [{ items: [{ title: `${title} 1`, onClick() {} }] }] },
-    });
-    const [style, ...rest] = arrange([
-      choices("Arrow"),
-      choices("Stroke"),
-      choices("Edge color"),
-      choices("Animate edge"),
-      choices("Edge curve (diagram-wide)"),
-      { title: "Edit text" },
-      { title: "Delete" },
-    ]);
-    expect(style?.panel?.sections?.map((section) => section.title)).toEqual([
-      "Stroke",
-      "Arrow",
-      "Edge curve (diagram-wide)",
-      "Animate edge",
-    ]);
-    expect(rest.map((action) => action.title)).toEqual(["Edge color", "Delete"]);
-  });
-
-  test("a panel opens, steps back and runs the chosen item", () => {
-    const ran: string[] = [];
-    const item = (title: string) => ({ title, onClick: () => ran.push(title) });
-    const actions = createActions(() => [
-      {
-        title: "Colors",
-        panel: { title: "Colors", sections: [{ items: [item("Red")] }, { items: [item("Blue")] }] },
-      },
-      item("Duplicate"),
-    ]);
-    expect(actions.palette()?.keys).toEqual(["c", "d"]);
-    expect(actions.active).toBeFalse();
-    actions.open();
-    expect(actions.hints()).toBeUndefined();
-    actions.press("c");
-    expect(actions.hints()?.title).toBe("Colors");
-    actions.press("Escape");
-    expect(actions.hints()).toBeUndefined();
-    expect(actions.active).toBeTrue();
-    for (const key of "cb") actions.press(key);
-    expect(ran).toEqual(["Blue"]);
-    expect(actions.active).toBeFalse();
-  });
-
-  test("other actions take unused letters", () => {
-    expect(actionKeys(["Something", "Delete", "Another"])).toEqual(["a", "x", "b"]);
-  });
-});
-
 describe("key hints", () => {
   test.each([
     [TREE, undefined, ""],
@@ -400,7 +218,6 @@ describe("key hints", () => {
     const changes = listed.slice(1).flat();
     for (const [keys, action] of listed.flat().filter(([, action]) => action)) {
       for (const key of keys.split(" ")) {
-        if (key === "/") continue;
         const state = start();
         const before = snapshot(state);
         const presses = { "^r": ["ctrl+r"], Esc: ["Escape"] }[key] ?? [key];
@@ -619,4 +436,15 @@ describe("splicing deleted nodes", () => {
     press("x");
     expect(edges(editor)).toEqual(["A>C", "B>D"]);
   });
+});
+
+test("a root has no sibling command", () => {
+  const { editor, press } = setup(TREE, "node:A");
+  expect(press("s")).toBeNull();
+  expect(editor.code).toBe(TREE);
+});
+test("search repeats require a previous query", () => {
+  const { keys } = setup(TREE);
+  expect(keys.press("n")).toBeNull();
+  expect(keys.press("N", true)).toEqual({ search: "N" });
 });

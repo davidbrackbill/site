@@ -232,6 +232,11 @@ describe("flowchart text", () => {
     expectConnected(code);
   });
 
+  test("one node can reach more targets than it has border ports", () => {
+    const edges = Array.from({ length: 10 }, (_, i) => `A --> N${i}`);
+    expectConnected(["flowchart TD", ...edges].join("\n"));
+  });
+
   test.each([...Array(50).keys(), 51, 393, 461, 543, 717])(
     "random graph %i connects every edge",
     (seed) => {

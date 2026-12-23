@@ -20,12 +20,6 @@ const COST = {
   apart: 12,
 };
 
-const STEPS = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-] as const;
 const VERTICAL = 5;
 const HORIZONTAL = 10;
 const SOLID = " │─└││┌├─┘─┴┐┤┬┼";
@@ -46,6 +40,7 @@ interface Box {
   x: number;
   y: number;
   width: number;
+  height: number;
   rows: string[];
 }
 
@@ -137,7 +132,7 @@ function arrange(graph: FlowGraph, room: number) {
   for (const { id, label, shape } of nodes) {
     const rows = outline(label, shape);
     const width = toCells(rows[0]!).length;
-    boxes.set(id, { id, x: 0, y: 0, width, rows });
+    boxes.set(id, { id, x: 0, y: 0, width, height: rows.length, rows });
     dagre.setNode(id, { width, height: rows.length });
   }
   const frames = graph.subgraphs.filter(({ id }) => member(id));
@@ -169,7 +164,7 @@ function arrange(graph: FlowGraph, room: number) {
     y: Math.round(at.y - height / 2),
   });
   for (const box of boxes.values())
-    Object.assign(box, corner(dagre.node(box.id), box.width, box.rows.length));
+    Object.assign(box, corner(dagre.node(box.id), box.width, box.height));
 
   const labels: Box[] = [];
   const legs = edges.flatMap(({ edge, source, target, rows, width }): Leg[] => {
@@ -178,7 +173,7 @@ function arrange(graph: FlowGraph, room: number) {
     const to = boxes.get(target)!;
     if (!rows.length) return [{ from, to, line, tail, head, bundle: [] }];
     const at = corner(dagre.edge(source, target, edge.entityId), width, rows.length);
-    const label = { id: edge.entityId, width, rows, ...at };
+    const label = { id: edge.entityId, width, height: rows.length, rows, ...at };
     labels.push(label);
     return [
       { from, to: label, line, tail, head: "open", bundle: [] },
@@ -240,18 +235,28 @@ function draw(flowchart: FlowGraph, room: number) {
   const { flow, boxes, labels, legs, frames } = arrange(flowchart, room);
   bundle(legs);
   const solids = [...boxes, ...labels];
-  const areas = [...solids.map((box) => ({ ...box, height: box.rows.length })), ...frames];
+  const areas = [...solids, ...frames];
   const left = Math.min(...areas.map(({ x }) => x)) - MARGIN;
   const top = Math.min(...areas.map(({ y }) => y)) - MARGIN;
-  for (const area of [...solids, ...frames]) {
+  for (const area of areas) {
     area.x -= left;
     area.y -= top;
   }
-  const columns = Math.max(...areas.map(({ x, width }) => x + width)) - left + MARGIN;
-  const height = Math.max(...areas.map((area) => area.y + area.height)) - top + MARGIN;
+  const columns = Math.max(...areas.map(({ x, width }) => x + width)) + MARGIN;
+  const height = Math.max(...areas.map((area) => area.y + area.height)) + MARGIN;
   const cells = columns * height;
   const text: (string | undefined)[] = Array(cells);
   const wires: Wire[][] = Array.from({ length: cells }, () => []);
+
+  const offsets = [-columns, 1, columns, -1];
+  function write(x: number, y: number, row: string, width?: number) {
+    const start = y * columns + x;
+    toCells(row)
+      .slice(0, width)
+      .forEach((char, i) => {
+        text[start + i] = char;
+      });
+  }
 
   for (const frame of frames) {
     const right = frame.x + frame.width - 1;
@@ -265,37 +270,31 @@ function draw(flowchart: FlowGraph, room: number) {
     put(right, frame.y, 12);
     put(frame.x, bottom, 3);
     put(right, bottom, 9);
-    toCells(` ${frame.title} `)
-      .slice(0, frame.width - 4)
-      .forEach((char, i) => {
-        text[frame.y * columns + frame.x + 2 + i] = char;
-      });
+    write(frame.x + 2, frame.y, ` ${frame.title} `, frame.width - 4);
   }
-  for (const { x, y, rows } of solids)
-    rows.forEach((row, r) =>
-      toCells(row).forEach((char, c) => {
-        text[(y + r) * columns + x + c] = char;
-      }),
-    );
+  for (const { x, y, rows } of solids) rows.forEach((row, i) => write(x, y + i, row));
 
   function ports(box: Box, facing: number, leg: Leg) {
-    const { x, y, width, rows } = box;
+    const { x, y, width, height } = box;
+    const origin = y * columns + x;
     const aside = labels.includes(box) ? 3 * COST.side : COST.side;
-    return [0, 1, 2, 3].flatMap((side) => {
-      const along = side % 2 ? rows.length : width;
+    return offsets.flatMap((step, side) => {
+      const along = side % 2 ? height : width;
+      const stride = side % 2 ? columns : 1;
+      const first = origin + (side === 1 ? width - 1 : side === 2 ? (height - 1) * columns : 0);
       const turn = side === facing ? 0 : side === opposite(facing) ? COST.against : aside;
-      const spots = Array.from({ length: along }, (_, i) => {
-        const column = side === 1 ? x + width - 1 : side === 3 ? x : x + i;
-        const row = side === 0 ? y : side === 2 ? y + rows.length - 1 : y + i;
-        const border = row * columns + column;
-        const [dx, dy] = STEPS[side]!;
-        const cell = border + dy * columns + dx;
+      const spots = [];
+      for (let i = 0; i < along; i++) {
+        const border = first + i * stride;
+        if (/[╭╮╰╯╱╲◇┌┐└┘]/.test(text[border]!)) continue;
+        const cell = border + step;
         const offset = Math.abs(i - Math.floor((along - 1) / 2));
-        return { side, border, cell, offset, taken: !!joined(cell, leg)?.end };
-      }).filter(({ border }) => !/[╭╮╰╯╱╲◇┌┐└┘]/.test(text[border]!));
+        spots.push({ cell, offset, taken: !!joined(cell, leg)?.end });
+      }
       const apart = spots.some(({ taken }) => taken) ? COST.apart : 0;
-      return spots.map(({ offset, taken, ...spot }) => ({
-        ...spot,
+      return spots.map(({ cell, offset, taken }) => ({
+        cell,
+        side,
         cost: turn + (taken ? 0 : apart + offset * COST.offCentre),
       }));
     });
@@ -334,83 +333,77 @@ function draw(flowchart: FlowGraph, room: number) {
 
   function route(leg: Leg) {
     const facing = backward(leg) ? opposite(flow) : flow;
-    const starts = ports(leg.from, facing, leg);
+
     const goals = new Map(
-      ports(leg.to, opposite(facing), leg).map((port) => [
-        port.cell * 4 + opposite(port.side),
-        port,
+      ports(leg.to, opposite(facing), leg).map(({ cell, side, cost }) => [
+        cell * 4 + opposite(side),
+        cost,
       ]),
     );
-    const total = cells * 4;
-    const best = new Int32Array(total * 2).fill(2 ** 30);
-    const previous = new Int32Array(total * 2).fill(-1);
+    const best = new Int32Array(cells * 4).fill(2 ** 30);
+    const previous = new Int32Array(cells * 4);
+    let finish = -1;
+    let limit = Infinity;
     const queue: number[][] = [];
     const push = (state: number, cost: number, from: number) => {
-      if (cost >= best[state]!) return;
+      if (cost >= limit || cost >= best[state]!) return;
       best[state] = cost;
       previous[state] = from;
       (queue[cost] ??= []).push(state);
     };
-    for (const { cell, side, cost } of starts) {
+    for (const { cell, side, cost } of ports(leg.from, facing, leg)) {
       const entry = enter(cell, side, leg);
       if (entry && !entry.crossing) push(cell * 4 + side, cost + entry.cost, -1);
     }
-    for (let cost = 0; cost < queue.length; cost++) {
+    for (let cost = 0; cost < queue.length && cost < limit; cost++) {
       for (const state of queue[cost] ?? []) {
         if (best[state] !== cost) continue;
-        if (state >= total) {
-          const path: number[] = [];
-          for (let at = state - total; at >= 0; at = previous[at]!) path.unshift(at);
-          const start = starts.find(({ cell, side }) => cell * 4 + side === path[0])!;
-          return { path, start: start.border, goal: goals.get(state - total)!.border };
-        }
         const cell = Math.floor(state / 4);
         const direction = state % 4;
         const { crossing, split } = enter(cell, direction, leg)!;
         const goal = goals.get(state);
-        if (goal && !crossing && landable(cell, leg)) push(state + total, cost + goal.cost, state);
+        if (goal !== undefined && !crossing && cost + goal < limit && landable(cell, leg)) {
+          limit = cost + goal;
+          finish = state;
+        }
         const x = cell % columns;
-        STEPS.forEach(([dx, dy], next) => {
+        offsets.forEach((step, next) => {
           const bend = next !== direction;
           if (next === opposite(direction) || (bend && crossing)) return;
           if (bend && leg.tail !== "open" && previous[state] === -1) return;
-          if (x + dx < 0 || x + dx >= columns) return;
-          const to = cell + dy * columns + dx;
+          if ((step === -1 && x === 0) || (step === 1 && x === columns - 1)) return;
+          const to = cell + step;
           if (to < 0 || to >= cells) return;
           const entry = enter(to, next, leg);
-          if (entry)
-            push(
-              to * 4 + next,
-              cost + entry.cost + (bend ? COST.bend - (split ? 1 : 0) : 0),
-              state,
-            );
+          if (!entry) return;
+          const turn = bend ? COST.bend - (split ? 1 : 0) : 0;
+          push(to * 4 + next, cost + entry.cost + turn, state);
         });
       }
     }
+    if (finish < 0) return;
+    const path: number[] = [];
+    for (let at = finish; at >= 0; at = previous[at]!) path.unshift(at);
+    return path;
   }
 
-  const tee = (border: number, side: number) => {
+  function tee(cell: number, side: number) {
+    const border = cell - offsets[side]!;
     const char = text[border]!;
-    if (SOLID.includes(char) && char !== " ")
-      text[border] =
-        SOLID[
-          SOLID.indexOf(char) |
-            (char === "│" ? VERTICAL : 0) |
-            (char === "─" ? HORIZONTAL : 0) |
-            bit(side)
-        ];
-  };
+    const mask = char === "│" ? VERTICAL : char === "─" ? HORIZONTAL : SOLID.indexOf(char);
+    if (mask > 0) text[border] = SOLID[mask | bit(side)];
+  }
   const distance = ({ from, to }: Leg) => Math.abs(from.x - to.x) + 2 * Math.abs(from.y - to.y);
   const missed: Leg[] = [];
   for (const leg of legs.toSorted(
     (a, b) => Number(backward(a)) - Number(backward(b)) || distance(a) - distance(b),
   )) {
-    const found = route(leg);
-    if (!found) {
+    const path = route(leg);
+    if (!path) {
       missed.push(leg);
       continue;
     }
-    const { path, start, goal } = found;
+
     path.forEach((state, i) => {
       const cell = Math.floor(state / 4);
       const direction = state % 4;
@@ -421,11 +414,11 @@ function draw(flowchart: FlowGraph, room: number) {
       wire.legs.push(leg);
       wire.mask |= mask;
       wire.end ||= !i || last;
+      if (!i && leg.tail === "open") tee(cell, direction);
+      if (last && leg.head === "open") tee(cell, opposite(direction));
       if (!i) wire.head ||= HEADS[leg.tail][opposite(direction)];
       if (last) wire.head ||= HEADS[leg.head][direction];
     });
-    if (leg.tail === "open") tee(start, path[0]! % 4);
-    if (leg.head === "open") tee(goal, opposite(path.at(-1)! % 4));
   }
 
   function glyph(cell: number) {

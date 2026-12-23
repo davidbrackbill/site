@@ -6,7 +6,7 @@ const KEYS: Record<string, string> = {
   Esc: "Escape",
   "↓": "ArrowDown",
   "↑": "ArrowUp",
-  "^r": "r",
+  "^r": "ctrl+r",
 };
 
 const cap = (key: string) => `<kbd>${key}</kbd>`;
@@ -26,7 +26,7 @@ function markup({ title = "", groups = [], keys = [], sections = [] }: Partial<H
     return `${name && `<h3>${name}</h3>`}<section style="--columns: ${columns}">${cells.join("")}</section>`;
   });
   const lists = groups.map((group) => {
-    const rows = Object.entries(group).filter(([, action]) => action);
+    const rows = Object.entries(group);
     const row = ([names, action]: (typeof rows)[number]) =>
       `<div><dt>${names.split(" ").map(cap).join("")}</dt><dd>${action}</dd></div>`;
     return rows.length ? `<dl>${rows.map(row).join("")}</dl>` : "";
@@ -36,7 +36,7 @@ function markup({ title = "", groups = [], keys = [], sections = [] }: Partial<H
 
 export function createWhichKey(
   panel: HTMLElement,
-  canvas: HTMLElement,
+  run: (key: string, palette: boolean) => void,
   current: () => Hints,
   signal: AbortSignal,
 ) {
@@ -61,18 +61,7 @@ export function createWhichKey(
     const name = (target.closest("kbd") ?? target.closest("div")?.querySelector("kbd"))
       ?.textContent;
     if (!name) return;
-    const field = document.activeElement;
-    const receiver = field?.matches("input, [contenteditable]") ? field : canvas;
-    const init = {
-      key: KEYS[name] ?? name,
-      ctrlKey: name === "^r",
-      bubbles: true,
-      cancelable: true,
-    };
-    if (target.closest("footer section")) {
-      receiver.dispatchEvent(new KeyboardEvent("keydown", { ...init, key: " " }));
-    }
-    receiver.dispatchEvent(new KeyboardEvent("keydown", init));
+    run(KEYS[name] ?? name, !!target.closest("footer section"));
   }
 
   const on = listen(signal, true);
