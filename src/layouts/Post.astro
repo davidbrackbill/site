@@ -28,9 +28,7 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
 
 <style is:global>
   .article {
-    max-width: 900px;
-    margin: 2rem auto 0;
-    padding: 0 1rem;
+    margin-top: 2rem;
   }
   .article-meta {
     display: none;
@@ -88,11 +86,11 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
     margin: 1.6em 0;
     padding-left: 1em;
     border-left: 0.25rem solid var(--border);
-    color: var(--quote);
+    color: var(--body);
     font-weight: 400;
   }
   .article-content blockquote p {
-    font-family: var(--sans);
+    font-family: system-ui, sans-serif;
   }
   .article-content :where(code):not(pre code) {
     color: var(--strong);
@@ -108,8 +106,8 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
     padding: 0.75em 1.25em;
     overflow-x: auto;
     border-radius: 0.375rem;
-    background: var(--code-bg);
-    color: var(--code-text);
+    background: #252525;
+    color: #f7f7f7;
     font-size: 0.9rem;
     line-height: 1.15rem;
   }
@@ -141,7 +139,7 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
   }
   .article-content aside p {
     margin: 0.5rem 0;
-    font-family: var(--sans);
+    font-family: system-ui, sans-serif;
   }
   .article-content aside > :first-child {
     margin-top: 0;
@@ -149,7 +147,7 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
   .article-content aside > :last-child {
     margin-bottom: 0;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 66rem) {
     .article {
       display: flex;
     }

@@ -7,19 +7,37 @@
     <title>Priority queue (binary min-heap)</title>
     <style>
       :root {
-        --bg: #fff;
-        --ink: #222;
-        --muted: #666;
-        --faint: #999;
-        --rule: #eee;
-        --edge: #bbb;
-        --node-stroke: #444;
-        --parent: #1f6fb5;
+        color-scheme: light dark;
+        --bg: #faf6ed;
+        --ink: #463e36;
+        --strong: #272119;
+        --muted: #685a4b;
+        --rule: #ddd4c3;
+        --accent: #934324;
+        --edge: #aaa;
+        --parent: #1f639e;
         --parent-fill: #d6ecff;
-        --child: #2d8a4e;
+        --child: #206e40;
         --child-fill: #d8f3dc;
         --out: #b5321f;
         --out-fill: #ffd9d6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171717;
+          --ink: #c8c8c8;
+          --strong: #f7f7f7;
+          --muted: #a2a2a2;
+          --rule: #353535;
+          --accent: #f1a48c;
+          --edge: #838383;
+          --parent: #92cafa;
+          --parent-fill: #193855;
+          --child: #90dba2;
+          --child-fill: #1b422e;
+          --out: #ff9586;
+          --out-fill: #582622;
+        }
       }
       body {
         background: var(--bg);
@@ -30,6 +48,28 @@
         margin: 2rem auto;
         padding: 0 1rem;
         color: var(--ink);
+      }
+      h1 {
+        color: var(--strong);
+        letter-spacing: -0.025em;
+      }
+      button,
+      input {
+        color: var(--strong);
+        background: var(--bg);
+        border: 1px solid var(--rule);
+        border-radius: 0.375rem;
+        box-sizing: border-box;
+        height: 2.2rem;
+        font: inherit;
+        padding: 0.25rem 0.6rem;
+      }
+      button:enabled:hover {
+        border-color: var(--accent);
+        cursor: pointer;
+      }
+      :disabled {
+        opacity: 0.55;
       }
       .controls {
         display: flex;
@@ -43,15 +83,8 @@
         align-items: center;
       }
       .key {
-        color: var(--faint);
+        color: var(--muted);
         font-size: 12px;
-      }
-      button,
-      input {
-        box-sizing: border-box;
-        height: 2.2rem;
-        font: inherit;
-        padding: 0.25rem 0.6rem;
       }
       #math {
         min-height: 3em;
@@ -87,7 +120,7 @@
       }
       #play {
         margin-left: 0.4rem;
-        color: var(--parent);
+        color: var(--accent);
         cursor: pointer;
         animation: pulse 1s ease-in-out infinite alternate;
       }
@@ -171,7 +204,7 @@
       .item circle,
       .item rect {
         fill: var(--bg);
-        stroke: var(--node-stroke);
+        stroke: var(--ink);
         stroke-width: 2;
         transition:
           fill 200ms,
@@ -218,7 +251,7 @@
       }
       .index {
         font-size: 11px;
-        fill: var(--faint);
+        fill: var(--muted);
         text-anchor: middle;
       }
     </style>
