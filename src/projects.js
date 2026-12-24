@@ -1,9 +1,9 @@
 import { getCollection } from "astro:content";
-import { lastCommit } from "./github.js";
+import { commitActivity } from "./github.js";
 
-const lastCommitAt = (github) => {
+const commitActivityAt = (github) => {
   const [repo, path] = new URL(github).pathname.slice(1).split("/tree/main/");
-  return lastCommit(repo, path);
+  return commitActivity(repo, path);
 };
 
 export const projects = await Promise.all(
@@ -11,7 +11,7 @@ export const projects = await Promise.all(
     ...data,
     id,
     href: data.site,
-    commit: await lastCommitAt(data.github),
+    commit: await commitActivityAt(data.github),
   }))
 );
 
@@ -19,6 +19,5 @@ export const projectEntries = projects
   .map(({ commit, id, ...project }) => ({
     ...project,
     ...commit,
-    label: "Last commit",
   }))
   .sort((a, b) => b.datetime.localeCompare(a.datetime));

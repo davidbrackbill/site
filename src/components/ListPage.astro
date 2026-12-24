@@ -1,11 +1,13 @@
 ---
 import Base from "../layouts/Base.astro";
+import SectionHeading from "./SectionHeading.astro";
 import Listing from "./Listing.astro";
 import { groupByYear } from "../listings.js";
 
 const { title, description, entries } = Astro.props;
 ---
 
-<Base title={title} description={description}>
+<Base title={`${title} | David Brackbill`} description={description}>
+  <SectionHeading title={title} />
   <Listing groups={groupByYear(entries)} byYear={false} />
 </Base>

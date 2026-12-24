@@ -1,22 +1,21 @@
 ---
+import Activity from "./Activity.astro";
+import SectionHeading from "./SectionHeading.astro";
+
 const { entries, heading, href, id } = Astro.props;
 ---
 
 <section class="feed-section" id={id}>
-  {heading && (
-    <h2 class="feed-heading">
-      <a href={href}>{heading}</a>
-    </h2>
-  )}
+  {heading && <SectionHeading title={heading} href={href} />}
   <div class="prose feed">
-    {entries.map(({ href, title, date, datetime, label, description }) => (
+    {entries.map(({ href, title, months, description }, index) => (
       <div>
-        <a class="entry-title" href={href}>
-          {title}
-        </a>
-        {date && (
-          <time datetime={datetime}>{label ? `${label} ${date}` : date}</time>
-        )}
+        <div class="activity-row">
+          <a class="entry-title" href={href}>
+            {title}
+          </a>
+          <Activity prefix={`${heading[0]}${index}`} months={months} />
+        </div>
         <div class="entry-description">{description}</div>
       </div>
     ))}
@@ -27,35 +26,14 @@ const { entries, heading, href, id } = Astro.props;
   .feed-section {
     padding-top: 2.6rem;
   }
-  .feed-heading {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin: 0 0 1rem;
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 550;
-    line-height: 1.25;
-  }
-  .feed-heading::after {
-    content: "";
-    flex: 1;
-    border-top: 1px solid var(--border);
-  }
   .feed {
     display: grid;
-    gap: 1.4rem;
+    row-gap: 1.4rem;
   }
   .prose a.entry-title {
     font-size: 1.05rem;
     font-weight: 600;
     letter-spacing: -0.02em;
-  }
-  .feed time {
-    display: block;
-    color: var(--muted);
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
   }
   .entry-description {
     font-size: 0.95rem;

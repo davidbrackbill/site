@@ -1,0 +1,27 @@
+---
+const { title, href } = Astro.props;
+const Heading = href ? "h2" : "h1";
+---
+
+<Heading class="feed-heading">
+  {href ? <a href={href}>{title}</a> : title}
+</Heading>
+
+<style is:global>
+  .feed-heading {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0 0 1rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 550;
+    line-height: 1.25;
+  }
+  .feed-heading::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, var(--border), transparent 85%);
+  }
+</style>

@@ -1,4 +1,4 @@
-import { lastCommit } from "./github.js";
+import { commitActivity } from "./github.js";
 
 export const snips = [
   {
@@ -25,8 +25,7 @@ export const snipEntries = (
   await Promise.all(
     snips.map(async ({ path, ...snip }) => ({
       ...snip,
-      ...(await lastCommit("davidbrackbill/site", path)),
-      label: "Last commit",
+      ...(await commitActivity("davidbrackbill/site", path)),
     }))
   )
 ).sort((a, b) => b.datetime.localeCompare(a.datetime));

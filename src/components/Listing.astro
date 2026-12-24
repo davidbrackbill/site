@@ -1,4 +1,5 @@
 ---
+import Activity from "./Activity.astro";
 const { title, intro, groups, byYear = true } = Astro.props;
 ---
 
@@ -24,13 +25,15 @@ const { title, intro, groups, byYear = true } = Astro.props;
         {byYear && <h2 id={`year_${year}`}>{year}</h2>}
         <ul class="listing-entries">
           {entries.map(
-            ({ href, title, date, datetime, label, description }) => (
+            ({ href, title, date, datetime, months, description }, index) => (
               <li>
-                <div>
+                <div class={months && "activity-row"}>
                   <a href={href}>{title}</a>
-                  <time datetime={datetime}>
-                    {label ? `${label} ${date}` : date}
-                  </time>
+                  {months ? (
+                    <Activity prefix={`m${year}-${index}`} months={months} />
+                  ) : (
+                    <time datetime={datetime}>{date}</time>
+                  )}
                 </div>
                 <p>{description}</p>
               </li>

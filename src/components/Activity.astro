@@ -1,0 +1,102 @@
+---
+const { months, prefix } = Astro.props;
+---
+
+<div class="activity" role="group" aria-label="Monthly commits, newest first">
+  {months.map(({ count, label }, index) => (
+    <>
+      <button
+        popovertarget={`${prefix}-${index}`}
+        aria-label={`${label} · ${count} commit${count === 1 ? "" : "s"}`}
+        class={count ? "active" : undefined}
+      ></button>
+      <span popover="" id={`${prefix}-${index}`}></span>
+    </>
+  ))}
+</div>
+
+<style is:global>
+  .activity-grid,
+  .listing-body:has(.activity-row) {
+    display: grid;
+    grid-template-columns: fit-content(calc(100% - 128px)) minmax(96px, 1fr);
+    column-gap: 32px;
+  }
+  .activity-grid :is(.feed-section, .feed, .feed > div),
+  .listing-body:has(.activity-row) :is(.listing-entries, li),
+  .activity-row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+  .activity-grid :is(.feed-heading, .entry-description),
+  .listing-entries p {
+    grid-column: 1 / -1;
+  }
+  .activity-row {
+    position: relative;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  .activity-row a {
+    justify-self: start;
+  }
+  .activity {
+    display: flex;
+    width: fit-content;
+  }
+  .activity button {
+    color: var(--border);
+    display: grid;
+    place-items: center;
+    width: 8px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .activity button.active,
+  .activity button.active::after {
+    color: var(--accent);
+  }
+  .activity button::before {
+    content: ".";
+    font:
+      650 1rem/1 system-ui,
+      sans-serif;
+    transform: translateY(-0.3rem);
+  }
+  .activity button::after {
+    content: attr(aria-label);
+    color: var(--muted);
+    position: absolute;
+    z-index: 1;
+    bottom: calc(100% + 4px);
+    left: 0;
+    white-space: nowrap;
+    padding: 0.45rem 0.75rem;
+    background: var(--page);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font:
+      600 0.8rem/1.4 system-ui,
+      sans-serif;
+    pointer-events: none;
+    display: none;
+  }
+  .activity [popover] {
+    display: none;
+  }
+  .activity button:has(+ :popover-open)::after {
+    display: block;
+  }
+  @media (hover: hover) {
+    .activity:hover button:not(:hover)::after {
+      display: none;
+    }
+    .activity button:hover::after {
+      display: block;
+    }
+  }
+</style>

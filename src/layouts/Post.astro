@@ -7,16 +7,16 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
 ---
 
 <Base title={`${title} | David Brackbill`} description={description}>
+  <aside slot="sidebar" class="article-meta">
+    <div class="meta-title">Article</div>
+    <div>{title}</div>
+    <div class="meta-title meta-published">Published</div>
+    <time datetime={datetime}>{date}</time>
+    <div class="meta-title meta-published">Words</div>
+    <div>{wordCount.toLocaleString("en-US")}</div>
+  </aside>
   <PageTitle title={title} />
   <div class="article">
-    <aside class="article-meta">
-      <div class="meta-title">Article</div>
-      <div>{title}</div>
-      <div class="meta-title meta-published">Published</div>
-      <time datetime={datetime}>{date}</time>
-      <div class="meta-title meta-published">Words</div>
-      <div>{wordCount.toLocaleString("en-US")}</div>
-    </aside>
     <time class="article-date" datetime={datetime}>
       {date}
     </time>
@@ -32,14 +32,12 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
   }
   .article-meta {
     display: none;
-    flex: 0 0 170px;
-    align-self: flex-start;
-    position: sticky;
-    top: 1.25rem;
+    margin-top: 2rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     font-size: 0.75rem;
     letter-spacing: -0.05em;
     line-height: 1.25;
-    text-align: center;
   }
   .meta-title {
     margin-bottom: 0.125rem;
@@ -47,7 +45,7 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
     font-weight: 700;
   }
   .meta-published {
-    margin-top: 1rem;
+    margin-top: 1.5rem;
   }
   .article-date {
     display: block;
@@ -147,21 +145,12 @@ const wordCount = Astro.props.rawContent().split(/\s+/).filter(Boolean).length;
   .article-content aside > :last-child {
     margin-bottom: 0;
   }
-  @media (min-width: 66rem) {
-    .article {
-      display: flex;
-    }
+  @media (min-width: 610px) {
     .article-meta {
       display: block;
     }
     .article-date {
       display: none;
-    }
-    .article-content {
-      flex: 1;
-      min-width: 0;
-      padding-left: 2rem;
-      border-left: 1px solid var(--border);
     }
   }
 </style>

@@ -13,22 +13,24 @@ import { snipEntries } from "../snips.js";
     I'm about simple software for complex problems, currently agent-proofing
     LaunchDarkly.
   </p>
-  <Feed heading="Projects" href="/projects" entries={projectEntries} />
-  <Feed
-    id="snips"
-    heading="Snips"
-    href="/snips"
-    entries={["/viz/nba-sankey.html", "/viz/pqueue.html"].map((href) =>
-      snipEntries.find((snip) => snip.href === href)
-    )}
-  />
+  <div class="activity-grid">
+    <Feed heading="Projects" href="/projects" entries={projectEntries} />
+    <Feed
+      id="snips"
+      heading="Snips"
+      href="/snips"
+      entries={["/viz/nba-sankey.html", "/viz/pqueue.html"].map((href) =>
+        snipEntries.find((snip) => snip.href === href)
+      )}
+    />
+  </div>
 </Base>
 
 <style is:global>
   .tagline {
     margin: 0;
     color: var(--strong);
-    font-size: 1.35rem;
+    font-size: 1.25rem;
     font-weight: 450;
     line-height: 1.45;
     letter-spacing: -0.03em;
