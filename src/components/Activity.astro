@@ -1,12 +1,17 @@
 ---
 const { months } = Astro.props;
-const dots = months
-  .map((count) => (count ? "<b>.</b>" : "."))
-  .join("")
-  .replaceAll("</b><b>", "");
 ---
 
-<div class="activity" aria-hidden="true" set:html={dots} />
+<div class="activity" aria-hidden="true">
+  {months.map(({ count, label }) => {
+    const Dot = count ? "b" : "i";
+    return (
+      <Dot data-label={`${label} · ${count} commit${count === 1 ? "" : "s"}`}>
+        .
+      </Dot>
+    );
+  })}
+</div>
 
 <style is:global>
   .activity-grid,
@@ -34,7 +39,6 @@ const dots = months
     justify-self: start;
   }
   .activity {
-    position: relative;
     justify-self: start;
     color: var(--border);
     font:
@@ -43,12 +47,15 @@ const dots = months
     letter-spacing: 0.18em;
     transform: translateY(-0.3rem);
   }
+  .activity :is(b, i) {
+    display: inline-block;
+    font: inherit;
+  }
   .activity b {
     color: var(--accent);
-    font-weight: inherit;
   }
-  .activity:hover::after {
-    content: "Commits by month, newest first";
+  .activity :hover::after {
+    content: attr(data-label);
     position: absolute;
     z-index: 1;
     bottom: 100%;
@@ -63,9 +70,10 @@ const dots = months
       0.8rem/1.4 system-ui,
       sans-serif;
     letter-spacing: 0;
+    pointer-events: none;
   }
   @media (max-width: 609px) {
-    .activity:hover::after {
+    .activity :hover::after {
       right: 0;
       left: auto;
     }
