@@ -14,13 +14,7 @@ const formatDate = (iso) =>
   });
 
 const monthIndex = (date) => date.getUTCFullYear() * 12 + date.getUTCMonth();
-const today = new Date();
-const currentMonth = monthIndex(today);
-const monthLabel = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const currentMonth = monthIndex(new Date());
 
 export const commitActivity = async (repo, path) => {
   const query = new URLSearchParams({
@@ -57,11 +51,6 @@ export const commitActivity = async (repo, path) => {
     if (commits.length < 100 || beforeWindow) break;
   }
   if (!datetime) throw new Error(`No commits for ${repo} ${path ?? ""}`);
-  const months = counts.slice(0, length).map((count, i) => ({
-    count,
-    label: monthLabel.format(
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i)
-    ),
-  }));
+  const months = counts.slice(0, length);
   return { date: formatDate(datetime), datetime, months };
 };

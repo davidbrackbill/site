@@ -14,7 +14,7 @@ const { entries, heading, href, id } = Astro.props;
           <a class="entry-title" href={href}>
             {title}
           </a>
-          <Activity prefix={`${heading[0]}${index}`} months={months} />
+          <Activity months={months} />
         </div>
         <div class="entry-description">{description}</div>
       </div>
