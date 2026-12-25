@@ -34,6 +34,8 @@ const dots = months
     justify-self: start;
   }
   .activity {
+    position: relative;
+    justify-self: start;
     color: var(--border);
     font:
       650 1rem/24px system-ui,
@@ -44,5 +46,28 @@ const dots = months
   .activity b {
     color: var(--accent);
     font-weight: inherit;
+  }
+  .activity:hover::after {
+    content: "Commits by month, newest first";
+    position: absolute;
+    z-index: 1;
+    bottom: 100%;
+    left: 0;
+    width: max-content;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--page);
+    color: var(--muted);
+    font:
+      0.8rem/1.4 system-ui,
+      sans-serif;
+    letter-spacing: 0;
+  }
+  @media (max-width: 609px) {
+    .activity:hover::after {
+      right: 0;
+      left: auto;
+    }
   }
 </style>
