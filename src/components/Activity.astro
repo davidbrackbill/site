@@ -39,7 +39,6 @@ const { months } = Astro.props;
     justify-self: start;
   }
   .activity {
-    justify-self: start;
     color: var(--border);
     font:
       650 1rem/24px system-ui,
@@ -59,7 +58,7 @@ const { months } = Astro.props;
     position: absolute;
     z-index: 1;
     bottom: 100%;
-    left: 0;
+    left: min(0px, 100% - 13.5rem);
     width: max-content;
     padding: 0.3rem 0.6rem;
     border: 1px solid var(--border);
@@ -71,11 +70,5 @@ const { months } = Astro.props;
       sans-serif;
     letter-spacing: 0;
     pointer-events: none;
-  }
-  @media (max-width: 609px) {
-    .activity :hover::after {
-      right: 0;
-      left: auto;
-    }
   }
 </style>
