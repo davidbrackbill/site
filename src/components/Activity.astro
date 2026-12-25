@@ -1,18 +1,16 @@
 ---
-const { months, prefix } = Astro.props;
+const { months } = Astro.props;
 ---
 
-<div class="activity" role="group" aria-label="Monthly commits, newest first">
-  {months.map(({ count, label }, index) => (
-    <>
-      <button
-        popovertarget={`${prefix}-${index}`}
-        aria-label={`${label} · ${count} commit${count === 1 ? "" : "s"}`}
-        class={count ? "active" : undefined}
-      ></button>
-      <span popover="" id={`${prefix}-${index}`}></span>
-    </>
-  ))}
+<div class="activity" aria-hidden="true">
+  {months.map(({ count, label }) => {
+    const Dot = count ? "b" : "i";
+    return (
+      <Dot data-label={`${label} · ${count} commit${count === 1 ? "" : "s"}`}>
+        .
+      </Dot>
+    );
+  })}
 </div>
 
 <style is:global>
@@ -34,7 +32,6 @@ const { months, prefix } = Astro.props;
     grid-column: 1 / -1;
   }
   .activity-row {
-    position: relative;
     align-items: center;
     overflow-wrap: anywhere;
   }
@@ -42,61 +39,36 @@ const { months, prefix } = Astro.props;
     justify-self: start;
   }
   .activity {
-    display: flex;
-    width: fit-content;
-  }
-  .activity button {
     color: var(--border);
-    display: grid;
-    place-items: center;
-    width: 8px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .activity button.active,
-  .activity button.active::after {
-    color: var(--accent);
-  }
-  .activity button::before {
-    content: ".";
     font:
-      650 1rem/1 system-ui,
+      650 1rem/24px system-ui,
       sans-serif;
+    letter-spacing: 0.18em;
     transform: translateY(-0.3rem);
   }
-  .activity button::after {
-    content: attr(aria-label);
-    color: var(--muted);
+  .activity :is(b, i) {
+    display: inline-block;
+    font: inherit;
+  }
+  .activity b {
+    color: var(--accent);
+  }
+  .activity :hover::after {
+    content: attr(data-label);
     position: absolute;
     z-index: 1;
-    bottom: calc(100% + 4px);
-    left: 0;
-    white-space: nowrap;
-    padding: 0.45rem 0.75rem;
-    background: var(--page);
+    bottom: 100%;
+    left: min(0px, 100% - 13.5rem);
+    width: max-content;
+    padding: 0.3rem 0.6rem;
     border: 1px solid var(--border);
     border-radius: 0.5rem;
+    background: var(--page);
+    color: var(--muted);
     font:
-      600 0.8rem/1.4 system-ui,
+      0.8rem/1.4 system-ui,
       sans-serif;
+    letter-spacing: 0;
     pointer-events: none;
-    display: none;
-  }
-  .activity [popover] {
-    display: none;
-  }
-  .activity button:has(+ :popover-open)::after {
-    display: block;
-  }
-  @media (hover: hover) {
-    .activity:hover button:not(:hover)::after {
-      display: none;
-    }
-    .activity button:hover::after {
-      display: block;
-    }
   }
 </style>

@@ -30,7 +30,7 @@ const { title, intro, groups, byYear = true } = Astro.props;
                 <div class={months && "activity-row"}>
                   <a href={href}>{title}</a>
                   {months ? (
-                    <Activity prefix={`m${year}-${index}`} months={months} />
+                    <Activity months={months} />
                   ) : (
                     <time datetime={datetime}>{date}</time>
                   )}
