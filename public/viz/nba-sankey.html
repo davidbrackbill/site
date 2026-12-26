@@ -143,6 +143,16 @@
       user-select: none;
       touch-action: none; /* a finger drag brushes instead of scrolling the page */
     }
+    .stacked,
+    .stacked body,
+    .stacked .card {
+      height: auto;
+    }
+    .stacked svg {
+      flex: none;
+      height: auto;
+      touch-action: pan-y;
+    }
     .flow {
       fill-opacity: 0.55;
       transition: fill-opacity 0.1s;
@@ -206,11 +216,8 @@
       #team {
         display: none;
       }
-      #tabs button:last-child {
-        display: none;
-      } /* Versus needs two wide panels */
       #tabs button {
-        padding: 6px 12px;
+        padding: 6px 8px;
       }
       #status {
         flex: 1 1 100%;
@@ -257,11 +264,12 @@
       COLGAP = 16,
       LEAGUE_POINTS_PER_POSSESSION = 1.15,
       FREE_THROW_POSSESSIONS = 0.44,
+      HISTOGRAM_MUTING = 0.25,
       VIVID_RANGE = { L: [0.5, 1], R: [0.35, 0.7] };
-    const narrowMQ = matchMedia("(max-width:640px)"); // phones: narrower chart so text stays readable, no Versus
+    const narrowMQ = matchMedia("(max-width:640px)"); // phones: narrower chart so text stays readable, Versus stacks
     let lx, COL; // lx: label gutter width
     const layout = () => {
-      lx = narrowMQ.matches ? 96 : 150;
+      lx = narrowMQ.matches ? 108 : 150;
       COL = narrowMQ.matches ? { 1: 420, 2: 420 } : { 1: 860, 2: 640 };
     };
     layout();
@@ -321,28 +329,16 @@
       const totals = new Map();
       for (const { player, points, isFreeThrow, t } of shots) {
         if (!inRange(t, upTo, win)) continue;
-        const line = totals.get(player) ?? {
-          points: 0,
-          fieldGoals: 0,
-          fieldGoalsMade: 0,
-          freeThrows: 0,
-          freeThrowsMade: 0,
-        };
-        const kind = isFreeThrow ? "freeThrows" : "fieldGoals";
+        const line = totals.get(player) ?? { points: 0, possessions: 0 };
         line.points += points;
-        line[kind]++;
-        if (points) line[`${kind}Made`]++;
+        line.possessions += isFreeThrow ? FREE_THROW_POSSESSIONS : 1;
         totals.set(player, line);
       }
       return totals;
     };
     const trueShooting = (lines) => {
       const sum = (key) => lines.reduce((total, line) => total + line[key], 0);
-      return (
-        sum("points") /
-        (2 * (sum("fieldGoals") + FREE_THROW_POSSESSIONS * sum("freeThrows")) ||
-          1)
-      );
+      return sum("points") / (2 * sum("possessions") || 1);
     };
     const turnoverCounts = (turnovers, upTo, win) => {
       const counts = new Map();
@@ -439,11 +435,13 @@
           Object.assign(o, { side: sd, y, h: o.now * k, cur: y });
           if (sd === "L") {
             o.turnovers = turnovers.get(o.n) || 0;
-            o.efficiency =
-              o.now / (o.now + o.turnovers * LEAGUE_POINTS_PER_POSSESSION);
+            o.assisted = o.now - o.selfNow;
+            o.efficiency = o.turnovers
+              ? o.assisted /
+                (o.assisted + o.turnovers * LEAGUE_POINTS_PER_POSSESSION)
+              : 1;
           } else {
-            o.shooting = shooting.get(o.n);
-            o.efficiency = trueShooting([o.shooting]);
+            o.efficiency = trueShooting([shooting.get(o.n)]);
           }
           o.fill = mute(m.color[o.n], 1 - vividness(sd, o.efficiency));
           y += o.h + gap;
@@ -497,8 +495,8 @@
       };
       svg.replaceChildren();
       const maxBin = Math.max(...t.panels.map((p) => metaFor(p.rows).maxBin));
-      t.panels.forEach(({ g, rows, px, w }, pi) => {
-        const root = el("g", { transform: `translate(${px},0)` }),
+      t.panels.forEach(({ g, name, rows, px, py, histTop, w }, pi) => {
+        const root = el("g", { transform: `translate(${px},${py})` }),
           E = (tag, a, txt) => el(tag, a, root, txt),
           rx = w - lx - nodeW;
         E(
@@ -507,6 +505,17 @@
           "Assisted"
         );
         E("text", { x: rx + nodeW + 8, y: 24, class: "col" }, "Scored");
+        if (t.stacked)
+          E(
+            "text",
+            {
+              x: w / 2,
+              y: 24,
+              "text-anchor": "middle",
+              "font-weight": 600,
+            },
+            name
+          );
         const drawn = g.links.map((l) => {
           const { sy, ty, h } = ease(`${pi}:link:${l.id}`, {
               sy: l.sy,
@@ -574,19 +583,20 @@
             show(
               e,
               left
-                ? `${fullOf(rows, d.n)}: <b>${d.now - d.selfNow}</b> assisted pts, ${turnoverLabel(d.turnovers)} (${asPercent(d.efficiency)} efficient)`
-                : `${fullOf(rows, d.n)}: <b>${d.now}</b> pts, ${d.shooting.fieldGoalsMade}/${d.shooting.fieldGoals} FG, ${d.shooting.freeThrowsMade}/${d.shooting.freeThrows} FT (${asPercent(d.efficiency)} true shooting)`
+                ? `<b>${d.assisted}</b> assisted pts, ${turnoverLabel(d.turnovers)}${d.assisted || d.turnovers ? ` (${asPercent(d.efficiency)} efficient)` : ""}`
+                : `<b>${d.now}</b> point${d.now === 1 ? "" : "s"} on ${asPercent(d.efficiency)} TS`
             );
             highlight((l) => l[left ? "a" : "s"] === d.n);
           });
           rect.addEventListener("mouseleave", clear);
         }
-        histogram(root, {
+        histogram(el("g", { transform: `translate(${px},0)` }), {
+          name: t.stacked && name,
           rows,
           w,
           upTo: t.upTo,
           win: t.win,
-          top: BAND + 10,
+          top: histTop,
           maxBin,
         });
       });
@@ -598,12 +608,11 @@
     // Versus only: cumulative score of each team over game time, with the brushed window shaded
     const SCORE_GAP = 20,
       SCORE_H = 130;
-    // Drawn under Versus, and under the single team view on phones (which have no Versus tab)
-    function scoreChart({ score: { teams: panels, W }, upTo, win }) {
+    // Drawn under Versus, and under the single team view on phones
+    function scoreChart({ score: { teams: panels, W, top }, upTo, win }) {
       const E = (tag, a, txt) => el(tag, a, svg, txt);
       const x0 = lx,
         x1 = W - lx,
-        top = BAND + 10 + HIST + SCORE_GAP,
         base = top + SCORE_H,
         nb = Math.ceil(gameEnd / BIN),
         xAt = (sec) => x0 + (sec / (nb * BIN)) * (x1 - x0),
@@ -687,7 +696,7 @@
         );
     }
 
-    function histogram(root, { rows, w, upTo, win, top, maxBin }) {
+    function histogram(root, { name, rows, w, upTo, win, top, maxBin }) {
       const E = (tag, a, txt) => el(tag, a, root, txt),
         m = metaFor(rows);
       const x0 = lx,
@@ -726,11 +735,22 @@
         { x: x1 + 8, y: top + histH / 2 + 14, class: "num" },
         `${asPercent(trueShooting([...shootingTotals(rows.shots, upTo, win).values()]))} TS`
       );
+      if (name)
+        E(
+          "text",
+          {
+            x: x0 - 8,
+            y: top + histH / 2 - 4,
+            "text-anchor": "end",
+            "font-weight": 500,
+          },
+          name
+        );
       E(
         "text",
         {
           x: x0 - 8,
-          y: top + histH / 2 + 4,
+          y: top + histH / 2 + (name ? 14 : 4),
           "text-anchor": "end",
           class: "num",
         },
@@ -746,7 +766,7 @@
             y: base - (cum + pts) * unit,
             width: bw - 2,
             height: pts * unit,
-            fill: m.color[player],
+            fill: mute(m.color[player], HISTOGRAM_MUTING),
             "fill-opacity": inWindow(b) ? 1 : 0.2,
           });
           r.addEventListener("mousemove", (e) =>
@@ -924,17 +944,21 @@
     svg.addEventListener("pointerdown", (e) => {
       // pointer events cover mouse, touch and pen
       const p = svgPoint(e),
-        top = BAND + 10,
-        sTop = top + HIST + SCORE_GAP,
-        inScore = lastScoreW && p.y >= sTop && p.y <= sTop + SCORE_H;
-      if (!inScore && (p.y < top || p.y > top + histH)) return;
-      // the score chart spans every panel, so it brushes like one wide panel
-      const pn = inScore
-        ? { px: 0, w: lastScoreW }
-        : lastPanels.find((q) => p.x >= q.px + lx && p.x <= q.px + q.w - lx);
+        inScore =
+          lastScore && p.y >= lastScore.top && p.y <= lastScore.top + SCORE_H,
+        // the score chart spans every panel, so it brushes like one wide panel
+        pn = inScore
+          ? { px: 0, w: lastScore.W }
+          : lastPanels.find(
+              (q) =>
+                p.x >= q.px + lx &&
+                p.x <= q.px + q.w - lx &&
+                p.y >= q.histTop &&
+                p.y <= q.histTop + histH
+            );
       if (!pn) return;
       e.preventDefault();
-      drag = { pn, anchor: binOf(pn, p.x) };
+      drag = { pn, anchor: binOf(pn, p.x), previous: win };
       setWindow(drag.anchor, drag.anchor);
     });
     window.addEventListener("pointermove", (e) => {
@@ -944,7 +968,13 @@
       drag = null;
     });
     window.addEventListener("pointercancel", () => {
+      if (!drag) return;
+      const { previous } = drag;
       drag = null;
+      if (!previous) return clearWindow();
+      win = previous;
+      updateClock();
+      redraw();
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && win) clearWindow();
@@ -955,21 +985,31 @@
       const upTo = clock ?? Infinity,
         n = current.length,
         w = COL[n] ?? COL[2];
-      const W = n * w + (n - 1) * COLGAP,
-        score = n > 1 || narrowMQ.matches ? { teams: allTeams, W } : null;
-      lastScoreW = score && W;
+      const stacked = narrowMQ.matches && n > 1,
+        W = stacked ? w : n * w + (n - 1) * COLGAP,
+        histTop = (stacked ? n : 1) * BAND + 10,
+        histBottom = histTop + (stacked ? n : 1) * HIST,
+        score =
+          n > 1 || narrowMQ.matches
+            ? { teams: allTeams, W, top: histBottom + SCORE_GAP }
+            : null;
+      lastScore = score;
+      document.documentElement.classList.toggle("stacked", stacked);
       svg.setAttribute(
         "viewBox",
-        `0 0 ${W} ${BAND + 10 + HIST + (score ? SCORE_GAP + SCORE_H + 16 : 0)}`
+        `0 0 ${W} ${score ? score.top + SCORE_H + 16 : histBottom}`
       );
       const target = {
         upTo,
         win,
         score,
+        stacked,
         panels: current.map((p, i) => ({
           ...p,
           w,
-          px: i * (w + COLGAP),
+          px: stacked ? 0 : i * (w + COLGAP),
+          py: stacked ? i * BAND : 0,
+          histTop: histTop + (stacked ? i * HIST : 0),
           g: geometry(p.rows, upTo, BAND, win),
         })),
       };
@@ -983,9 +1023,7 @@
     narrowMQ.onchange = () => {
       // rotating or resizing across the breakpoint
       layout();
-      if (narrowMQ.matches && selTab === tabs.children.length - 1 && selTab > 0)
-        tabs.children[0].click();
-      else if (current.length) redraw();
+      if (current.length) redraw();
     };
     const stopBtn = document.getElementById("stop");
     function resetReplay() {
@@ -1028,7 +1066,7 @@
 
     let selTab = 0,
       allTeams = [], // both teams, for the score chart
-      lastScoreW = null; // width of the score chart, or null when it isn't shown
+      lastScore = null; // the score chart's teams, width and top, or null when it isn't shown
     function showTeams(teams, end, keep = false) {
       // keep: live refresh, preserving tab, window and replay
       if (!keep) {
