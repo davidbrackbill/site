@@ -254,7 +254,10 @@
       BAND = 440,
       HIST = 100,
       histH = 65,
-      COLGAP = 16;
+      COLGAP = 16,
+      LEAGUE_POINTS_PER_POSSESSION = 1.15,
+      FREE_THROW_POSSESSIONS = 0.44,
+      VIVID_RANGE = { L: [0.5, 1], R: [0.35, 0.7] };
     const narrowMQ = matchMedia("(max-width:640px)"); // phones: narrower chart so text stays readable, no Versus
     let lx, COL; // lx: label gutter width
     const layout = () => {
@@ -311,6 +314,48 @@
         )
         .map(([n, o]) => ({ n, ...o }));
 
+    const turnoverLabel = (n) => `${n} turnover${n === 1 ? "" : "s"}`;
+    const inRange = (t, upTo, win) =>
+      t <= upTo && (!win || (t >= win.a && t < win.b));
+    const shootingTotals = (shots, upTo, win) => {
+      const totals = new Map();
+      for (const { player, points, isFreeThrow, t } of shots) {
+        if (!inRange(t, upTo, win)) continue;
+        const line = totals.get(player) ?? {
+          points: 0,
+          fieldGoals: 0,
+          fieldGoalsMade: 0,
+          freeThrows: 0,
+          freeThrowsMade: 0,
+        };
+        const kind = isFreeThrow ? "freeThrows" : "fieldGoals";
+        line.points += points;
+        line[kind]++;
+        if (points) line[`${kind}Made`]++;
+        totals.set(player, line);
+      }
+      return totals;
+    };
+    const trueShooting = (lines) => {
+      const sum = (key) => lines.reduce((total, line) => total + line[key], 0);
+      return (
+        sum("points") /
+        (2 * (sum("fieldGoals") + FREE_THROW_POSSESSIONS * sum("freeThrows")) ||
+          1)
+      );
+    };
+    const turnoverCounts = (turnovers, upTo, win) => {
+      const counts = new Map();
+      for (const { player, t } of turnovers)
+        if (inRange(t, upTo, win))
+          counts.set(player, (counts.get(player) || 0) + 1);
+      return counts;
+    };
+    const vividness = (sd, efficiency) => {
+      const [dull, vivid] = VIVID_RANGE[sd];
+      return Math.max(0, Math.min(1, (efficiency - dull) / (vivid - dull)));
+    };
+    const asPercent = (share) => `${Math.round(share * 100)}%`;
     const binsOf = (rows, upTo) => {
       const bins = new Map();
       for (const [p, s, , t] of rows)
@@ -333,6 +378,11 @@
       "#6a4ce2",
       "#ec4647",
       "#008a17",
+      "#00a5c8",
+      "#b8379e",
+      "#8fae00",
+      "#a0562b",
+      "#2f4fa8",
     ];
     const mute = (hex, t) =>
       "#" +
@@ -362,10 +412,7 @@
       const m = {
         rank,
         color: Object.fromEntries(
-          byPosition.map((p, i) => [
-            p,
-            mute(PAL[i % PAL.length], Math.min(0.65, i * 0.09)),
-          ])
+          byPosition.map((p, i) => [p, PAL[i % PAL.length]])
         ),
         scorers: Object.keys(rank.R).sort((a, b) => rank.R[a] - rank.R[b]),
         maxBin: Math.max(1, ...[...binsOf(rows, Infinity).values()].map(stack)),
@@ -379,7 +426,9 @@
         t = tally(rows, upTo, win),
         cols = {},
         nodes = [],
-        whole = tally(rows, Infinity, win);
+        whole = tally(rows, Infinity, win),
+        shooting = shootingTotals(rows.shots, upTo, win),
+        turnovers = turnoverCounts(rows.turnovers, upTo, win);
       const total = whole.links.reduce((s, l) => s + l.now, 0) || 1,
         tallest = Math.max(whole.side.L.size, whole.side.R.size, 1),
         k = (H - padT - bot - gap * (tallest - 1)) / total;
@@ -388,6 +437,15 @@
         cols[sd] = order(t.side[sd], sd, m.rank).filter((o) => o.now > 0);
         for (const o of cols[sd]) {
           Object.assign(o, { side: sd, y, h: o.now * k, cur: y });
+          if (sd === "L") {
+            o.turnovers = turnovers.get(o.n) || 0;
+            o.efficiency =
+              o.now / (o.now + o.turnovers * LEAGUE_POINTS_PER_POSSESSION);
+          } else {
+            o.shooting = shooting.get(o.n);
+            o.efficiency = trueShooting([o.shooting]);
+          }
+          o.fill = mute(m.color[o.n], 1 - vividness(sd, o.efficiency));
           y += o.h + gap;
           nodes.push(o);
         }
@@ -396,7 +454,7 @@
         idx = (sd, n) => cols[sd].findIndex((o) => o.n === n);
       const links = t.links
         .filter((l) => l.now > 0)
-        .map((l) => ({ ...l, h: l.now * k }));
+        .map((l) => ({ ...l, h: l.now * k, fill: at("L", l.a).fill }));
       for (const l of links
         .slice()
         .sort(
@@ -417,7 +475,7 @@
         l.sy = o.cur;
         o.cur += l.h;
       }
-      return { nodes, links, color: m.color };
+      return { nodes, links };
     }
 
     let shown = {};
@@ -463,7 +521,7 @@
             p: E("path", {
               d: `M${x0},${sy}C${xm},${sy} ${xm},${ty} ${x1},${ty}L${x1},${ty + h}C${xm},${ty + h} ${xm},${sy + h} ${x0},${sy + h}Z`,
               class: "flow",
-              fill: g.color[l.a],
+              fill: l.fill,
             }),
           };
         });
@@ -496,7 +554,7 @@
             width: nodeW,
             height: h,
             rx: 3,
-            fill: g.color[d.n],
+            fill: d.fill,
           });
           const label = E("text", {
             x: tx,
@@ -504,19 +562,20 @@
             "text-anchor": left ? "end" : "start",
             "font-weight": 500,
           });
-          el("tspan", {}, label, d.n);
-          el(
-            "tspan",
-            { class: "num", dx: 6 },
-            label,
-            String(left ? d.now - d.selfNow : d.now)
-          );
+          const points = String(left ? d.now - d.selfNow : d.now);
+          if (left) {
+            el("tspan", {}, label, d.n);
+            el("tspan", { class: "num", dx: 6 }, label, points);
+          } else {
+            el("tspan", { class: "num" }, label, points);
+            el("tspan", { dx: 6 }, label, d.n);
+          }
           rect.addEventListener("mousemove", (e) => {
             show(
               e,
               left
-                ? `${fullOf(rows, d.n)}: <b>${d.now - d.selfNow}</b> assisted pts`
-                : `${fullOf(rows, d.n)}: <b>${d.now}</b> pts scored`
+                ? `${fullOf(rows, d.n)}: <b>${d.now - d.selfNow}</b> assisted pts, ${turnoverLabel(d.turnovers)} (${asPercent(d.efficiency)} efficient)`
+                : `${fullOf(rows, d.n)}: <b>${d.now}</b> pts, ${d.shooting.fieldGoalsMade}/${d.shooting.fieldGoals} FG, ${d.shooting.freeThrowsMade}/${d.shooting.freeThrows} FT (${asPercent(d.efficiency)} true shooting)`
             );
             highlight((l) => l[left ? "a" : "s"] === d.n);
           });
@@ -659,8 +718,23 @@
       const bins = [...binsOf(rows, upTo)];
       E(
         "text",
-        { x: x1 + 8, y: top + histH / 2 + 4, "font-weight": 500 },
+        { x: x1 + 8, y: top + histH / 2 - 4, "font-weight": 500 },
         `${bins.filter(([b]) => inWindow(b)).reduce((sum, [, perPlayer]) => sum + stack(perPlayer), 0)} pts`
+      );
+      E(
+        "text",
+        { x: x1 + 8, y: top + histH / 2 + 14, class: "num" },
+        `${asPercent(trueShooting([...shootingTotals(rows.shots, upTo, win).values()]))} TS`
+      );
+      E(
+        "text",
+        {
+          x: x0 - 8,
+          y: top + histH / 2 + 4,
+          "text-anchor": "end",
+          class: "num",
+        },
+        turnoverLabel(stack(turnoverCounts(rows.turnovers, upTo, win)))
       );
       for (const [b, perPlayer] of bins) {
         let cum = 0;
@@ -747,7 +821,7 @@
       for (const c of order)
         teams[c.team.id] = {
           name: c.team.name,
-          rows: Object.assign([], { full: {} }),
+          rows: Object.assign([], { full: {}, shots: [], turnovers: [] }),
         }; // rows.full: label -> full name, for tooltips
       const names = {}; // athlete id -> label: last name, or "V. Last" when a teammate shares the last name
       for (const t of data.boxscore.players) {
@@ -763,10 +837,26 @@
         }
       }
       for (const p of data.plays) {
-        if (!p.scoringPlay) continue;
+        if (p.shortDescription === "Turnover") {
+          const loser = p.participants?.[0]?.athlete.id;
+          teams[p.team.id].rows.turnovers.push({
+            player: names[loser] ?? loser,
+            t: elapsed(p),
+          });
+          continue;
+        }
+        if (!p.scoringPlay && !p.shootingPlay) continue;
         const [scorer, assister] = p.participants.map(
           (x) => names[x.athlete.id] ?? x.athlete.id
         );
+        const points = p.scoringPlay ? p.scoreValue : 0;
+        teams[p.team.id].rows.shots.push({
+          player: scorer,
+          points,
+          isFreeThrow: (points || p.pointsAttempted) === 1,
+          t: elapsed(p),
+        });
+        if (!points) continue;
         teams[p.team.id].rows.push([
           p.scoreValue,
           scorer,
